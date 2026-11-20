@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ChaseHorse TMS (sample)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm workspace people keep open for a nine-hour shift. Nothing shouts unless a truck needs help.
+   IDEA: a transport control desk: soft grey desk, white working sheets, one quiet blue for actions.
+   PICTURE: India map with national-highway corridors; trucks as direction arrows moving along them.
+   COLOUR and TYPE: low-glare grey canvas, white panels, soft ink; green, amber, red only for truck status. Inter, tabular numbers.
+   LAYOUT: fixed sidebar with icons, 8px grid, consistent 24px gutters; tracking is a full-height three-pane console. */
+:root{color-scheme:light only;
+--brand:#111; /* main colour: black */
+--onbrand:#fff;
+--bg:#fff;--card:#fff;--panel:#f7f8fa;--line:#e9e9eb;--line2:#f1f1f3;
+--ink:#111;--mute:#555;
+--ac:var(--brand);--acbg:var(--brand);--acsoft:#edf2fb;--tint:#edf2fb;--tintink:#244a85;
+--ok:#2f7a55;--oksoft:#ecf5f0;--warn:#a8650a;--warnsoft:#fbf3e6;--bad:#7a7a7a;--badsoft:#eeeeee;
+--sea:#efefef;--land:#fff;--coast:#bdbdbd;--road:#dedede;--shield:#111;
+--side:#fff;--sideink:#111;--sidemute:#666;
+--sh:0 1px 2px rgba(0,0,0,.04)}
+:root{color-scheme:light only}
+html{background:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Inter,system-ui,sans-serif;letter-spacing:-.003em;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.25;text-wrap:balance;color:var(--ink)}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em}h2{font-size:15px;font-weight:600}h3{font-size:14px;font-weight:600}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input,textarea{font:inherit}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside.side{background:var(--side);color:var(--sideink);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--brand);color:var(--onbrand);display:grid;place-items:center;font:700 13px Inter}
+.brand b{display:block;font-size:15px;font-weight:600;color:var(--sideink)}.brand small{color:var(--sidemute);font-size:12px}
+.navgrp{font-size:12px;font-weight:500;color:var(--sidemute);padding:16px 10px 6px}
+.nav a{display:flex;align-items:center;gap:10px;padding:0 10px;height:38px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;color:var(--sideink)}
+.nav a .ni{color:var(--sidemute);flex:none}.nav a .nl{flex:1}
+.nav a:hover{background:var(--panel)}.nav a.on{background:var(--tint);color:var(--tintink);font-weight:600}.nav a.on .ni{color:var(--tintink)}
+.nav .cnt{font-size:12px;font-weight:600;min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:#f1f2f4;color:var(--ink);display:grid;place-items:center}
+.nav a.on .cnt{background:#fff;color:var(--tintink)}
+.side .sm{color:var(--sidemute)}
+main{min-width:0}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:0 24px;min-height:60px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:6}
+.top .l,.top .r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.clock{font-weight:500;font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pl 2s infinite;vertical-align:1px}
+@keyframes pl{70%{box-shadow:0 0 0 6px transparent}}
+select,input,textarea{font-size:15px;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+select:focus,input:focus{border-color:var(--ac);outline:none;box-shadow:0 0 0 3px var(--acsoft)}
+select.sm{width:auto;font-size:14px;min-height:36px;padding:6px 10px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:500}
+.btn{min-height:36px;padding:7px 14px;border-radius:8px;border:1px solid var(--acbg);background:var(--acbg);color:var(--onbrand);font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:hover{opacity:.86}
+.btn.s{background:var(--card);color:var(--ink);border-color:var(--line)}.btn.s:hover{background:var(--panel);border-color:var(--ink);opacity:1}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.lg{min-height:48px;font-size:15px;width:100%}
+.btn:disabled{opacity:.4;cursor:default;filter:none}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.icon{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;position:relative;font-size:14px}
+.icon:hover{background:var(--panel)}
+[hidden]{display:none!important}
+.icon .dot{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--ink);color:var(--card);font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 5px}
+.wrap{padding:28px 32px 140px;max-width:1440px}
+.wrap.full{padding:0;max-width:none}
+.phone{max-width:460px;margin:0 auto}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;margin-bottom:24px;min-height:56px}
+.head p{margin:4px 0 0;color:var(--mute);font-size:14px;max-width:72ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--sh)}
+.kpi{min-height:104px}.kpi span{font-size:13px;color:var(--mute);font-weight:500}.kpi b{font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi small{font-size:12px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+@media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.grid2 .kpis{gap:12px}.grid2 .kpi b{font-size:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;box-shadow:var(--sh)}
+.card+.card{margin-top:16px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;min-height:24px}
+.ch span{font-size:13px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:6px;white-space:nowrap;background:var(--panel);color:var(--mute);line-height:1.4}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-ok{background:var(--panel);color:var(--ink)}.p-warn{background:var(--warnsoft);color:var(--warn)}.p-bad{background:var(--badsoft);color:var(--bad)}.p-ac{background:var(--tint);color:var(--tintink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;font-weight:600;color:var(--mute);text-align:left;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:0 12px;height:50px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
+.card>.scroll:first-child,.card>.scroll{margin:0 -20px}.card>.scroll table th:first-child,.card>.scroll table td:first-child{padding-left:20px}.card>.scroll table th:last-child,.card>.scroll table td:last-child{padding-right:20px}
+td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.bar{height:6px;border-radius:6px;background:var(--line2);overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--ac);border-radius:6px;transition:width .9s linear}
+.bar.ok i{background:var(--ok)}.bar.warn i{background:var(--warn)}.bar.bad i{background:var(--bad)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--line2);align-items:flex-start}
+.item:last-child{border-bottom:0}
+.item.ex{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:start}.item.ex .pill{justify-self:start}
+.item .t{flex:none;width:64px;display:flex;flex-direction:column;line-height:1.3;padding-top:1px}
+.t b{font-size:13px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.t small{font-size:12px;color:var(--mute)}
+.item>.t+span,.item>.t+div{flex:1;min-width:0;line-height:1.45}
+.sm{font-size:13px;color:var(--mute)}
+.empty{padding:28px;text-align:center;color:var(--mute);background:var(--panel);border-radius:10px;font-size:14px}
+.fig{position:relative;width:100%;aspect-ratio:564/628;max-height:640px;background:var(--sea);border-radius:8px;overflow:hidden}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.sm{aspect-ratio:16/9}
+.mk{cursor:pointer}
+.ring{animation:ring 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ring{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.6)}}
+dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px 16px;margin:0;font-size:14px}dt{color:var(--mute)}dd{margin:0}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;padding:11px 0;border-bottom:1px solid var(--line2);font-size:14px;align-items:start}.tl li .tx{line-height:1.45}
+.tl li:last-child{border-bottom:0}
+.tl li>.t{display:flex;flex-direction:column;line-height:1.3}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px 20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{justify-content:space-between}
+.docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.doc{border:1px dashed var(--line);border-radius:8px;padding:12px;font-size:13px;color:var(--mute)}
+.doc b{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.doc.have{border-style:solid;background:var(--panel)}.doc.have b::after{content:" ✓";color:var(--ok)}
+.thumb{width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-top:10px}
+.radar{position:relative;height:220px;display:grid;place-items:center}
+.radar i{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid var(--brand);animation:rd 2.6s ease-out infinite}.radar i+i{animation-delay:1.3s}
+@keyframes rd{from{transform:scale(.7);opacity:1}to{transform:scale(1.8);opacity:0}}
+.radar div{position:relative;width:128px;height:128px;border-radius:50%;background:var(--brand);color:var(--onbrand);display:grid;place-content:center;text-align:center;font-size:13px}
+.radar div b{font-size:34px;font-weight:600}
+.toasts{position:fixed;right:20px;top:72px;z-index:40;display:flex;flex-direction:column;gap:8px;width:min(340px,calc(100vw - 32px))}
+.toast{background:#fff;color:var(--ink);padding:11px 14px;border-radius:10px;border:1px solid var(--line);font-size:13.5px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.08);animation:ti .3s ease-out}
+.toast small{display:block;color:var(--mute);font-weight:400;font-size:12px;margin-top:2px}
+@keyframes ti{from{opacity:0;transform:translateY(-6px)}}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);background:var(--card);border-left:1px solid var(--line);z-index:45;padding:20px;overflow-y:auto;box-shadow:-12px 0 32px rgba(16,24,40,.08)}
+.guide{position:fixed;right:20px;bottom:20px;z-index:30;width:min(340px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(16,24,40,.12);overflow:hidden}
+.is-trk .guide,.is-trk .guidebtn{right:auto;left:252px}
+.p-bad::before{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}
+.guide header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);gap:8px;background:var(--panel)}
+.guide header b{font-size:14px;font-weight:600}
+.guide header .btn.s{min-height:30px;padding:3px 10px;font-size:13px}
+.guide ol{list-style:none;margin:0;padding:6px 12px;max-height:min(44vh,420px);overflow-y:auto}
+.guide li{display:flex;gap:10px;align-items:center;padding:9px 0;font-size:14px;border-bottom:1px solid var(--line2)}
+.guide li:last-child{border-bottom:0}
+.guide li .n{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;background:var(--panel);color:var(--mute)}
+.guide li.done .n{background:var(--ok);color:#fff}.guide li.now .n{background:var(--brand);color:var(--onbrand)}
+.guide li.done span.tx{color:var(--mute)}
+.guide li .go{margin-left:auto}
+.guidebtn{position:fixed;right:20px;bottom:20px;z-index:30}
+/* live tracking console */
+.trk{display:grid;grid-template-columns:340px minmax(0,1fr);height:calc(100vh - 61px)}
+.trk-list{background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.trk-h{padding:20px 20px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.trk-h h1{font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.trk-h .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}.trk-h .chip{border:0;border-radius:0;height:34px;padding:0 4px;justify-content:center;font-size:12.5px;white-space:nowrap;border-right:1px solid var(--line)}.trk-h .chip:last-child{border-right:0}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:500;cursor:pointer}
+.chip span{color:var(--mute);font-variant-numeric:tabular-nums}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--card)}.chip.on span{color:inherit;opacity:.7}
+.trk-items{overflow-y:auto;flex:1;min-height:0}
+.trow{padding:14px 20px;border-bottom:1px solid var(--line2);cursor:pointer}
+.trow:hover{background:var(--panel)}.trow.on{background:var(--tint);box-shadow:inset 3px 0 var(--tintink)}
+.trow b{font-size:14px;font-weight:600}
+.trk-map{position:relative;background:var(--sea);overflow:hidden;min-height:0}
+#livemap{position:absolute;inset:0;cursor:grab;touch-action:none;user-select:none}#livemap:active{cursor:grabbing}
+#livemap svg{position:absolute;inset:0;width:100%;height:100%}
+.mapctl{position:absolute;top:16px;left:16px;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:var(--sh)}
+.mapctl button{width:38px;height:38px;border:0;border-bottom:1px solid var(--line2);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer;display:grid;place-items:center}
+.mapctl button:last-child{border-bottom:0}.mapctl button:hover{background:var(--panel)}
+.maplayers{position:absolute;left:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 420px)}
+.maplayers .chip{box-shadow:var(--sh)}
+.maplegend{position:absolute;left:70px;top:16px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;box-shadow:var(--sh)}
+.maplegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.vpanel{position:absolute;top:16px;right:16px;bottom:16px;width:360px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-y:auto;box-shadow:0 12px 32px rgba(16,24,40,.12)}
+.vp-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:18px 18px 14px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--card);z-index:1}
+.vp-b{padding:16px 18px 20px}
+.vp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:8px;overflow:hidden;margin:16px 0 14px}
+.vp-stats div{background:var(--card);padding:10px 12px;display:flex;flex-direction:column}
+.vp-stats span{font-size:12px;color:var(--mute)}.vp-stats b{font-size:20px;font-weight:600;line-height:1.3}.vp-stats em{font-style:normal;font-size:12px;color:var(--mute);font-weight:500}.vp-stats small{font-size:12px;color:var(--mute)}
+.vp-next{margin-top:14px;padding:12px;border-radius:8px;background:var(--panel);font-size:14px}
+.wps{list-style:none;margin:0;padding:0}
+.wps li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;height:34px;position:relative;font-size:14px}
+.wps li::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--line)}
+.wps li:first-child::before{top:50%}.wps li:last-child::before{bottom:50%}
+.wps li.done::before{background:var(--brand)}
+.wps .wd{width:10px;height:10px;border-radius:50%;border:2px solid var(--line);background:var(--card);position:relative;z-index:1;margin-left:4px}
+.wps li.done .wd{background:var(--brand);border-color:var(--brand)}.wps li.next .wd{border-color:var(--brand);box-shadow:0 0 0 4px var(--acsoft)}
+.wps li.next .wn{font-weight:600}.wps li.done .wn{color:var(--mute)}
+.mob-nav{display:none}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside.side{display:none}.mob-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line)}.mob-nav a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--mute);font-size:14px;font-weight:500}.mob-nav a.on{background:var(--acsoft);color:var(--ac)}
+.wrap{padding:20px 16px 140px}.trk{grid-template-columns:minmax(0,1fr);height:auto}.trk-list{border-right:0;order:2}.trk-items{max-height:none}.trk-map{height:auto;order:1}#livemap{position:relative;height:62vh}.maplayers{top:calc(62vh - 50px);bottom:auto}.vpanel{position:static;width:auto;margin:0;border-radius:0;border-left:0;border-right:0;box-shadow:none}.maplayers{max-width:calc(100% - 32px)}.maplegend{display:none}.is-trk .guide,.is-trk .guidebtn{left:16px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line2)}.stack td{display:flow-root;border:0;padding:3px 0;height:auto;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:12px}.stack td:empty{display:none}dl{grid-template-columns:7em minmax(0,1fr)}.card>.scroll{margin:0}}
+@media(prefers-reduced-motion:reduce){.live,.ring,.radar i,.toast{animation:none}.bar i{transition:none}}
+
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--panel)}
+.lcard{width:min(420px,100%);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px;box-shadow:0 12px 32px rgba(16,24,40,.06)}
+.lcard input{margin-bottom:0}
+code{background:var(--panel);padding:2px 6px;border-radius:4px}
+a{color:var(--tintink)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <main>
+    <div class="top">
+      <div class="l"><div class="clock"><span class="live"></span><span>Live</span></div><span class="sm" id="who"></span></div>
+      <div class="r"><span class="pill p-ac">Sample environment</span>
+        <button class="icon" id="bell" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dot" id="bellN" hidden></span></button>
+      </div>
+    </div>
+    <nav class="mob-nav" id="mobnav" aria-label="Sections"></nav>
+    <div class="wrap" id="view"></div>
+  </main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="drawer"></div>
+<script>
+const NODES={"del":[171.3,179.2,"Delhi",1,28.61,77.21],"jai":[145.0,214.9,"Jaipur",1,26.91,75.79],"ajm":[123.7,224.6,"Ajmer",2,26.45,74.64],"udr":[106.4,263.9,"Udaipur",2,24.58,73.71],"amd":[85.2,296.7,"Ahmedabad",1,23.02,72.57],"vad":[96.6,311.7,"Vadodara",2,22.31,73.18],"sur":[91.5,336.1,"Surat",2,21.17,72.83],"mum":[94.0,379.6,"Mumbai",1,19.08,72.88],"nsk":[107.9,360.3,"Nashik",2,20.0,73.79],"dhu":[126.1,341.3,"Dhule",2,20.9,74.77],"pune":[109.2,391.4,"Pune",1,18.52,73.86],"klp":[116.2,429.7,"Kolhapur",2,16.7,74.24],"bgm":[121.1,447.6,"Belagavi",2,15.85,74.5],"hub":[132.6,457.9,"Hubballi",2,15.36,75.12],"dvg":[147.4,476.8,"Davangere",2,14.46,75.92],"tmk":[169.3,500.4,"Tumakuru",2,13.34,77.1],"blr":[178.4,508.1,"Bengaluru",1,12.97,77.59],"kgi":[189.9,517.6,"Krishnagiri",2,12.52,78.21],"vel":[207.0,509.2,"Vellore",2,12.92,79.13],"chn":[228.1,505.8,"Chennai",1,13.08,80.27],"slm":[188.8,535.7,"Salem",2,11.66,78.15],"cbe":[166.7,549.2,"Coimbatore",1,11.02,76.96],"agr":[186.2,209.2,"Agra",2,27.18,78.01],"gwl":[189.3,229.4,"Gwalior",2,26.22,78.18],"jhs":[196.6,245.6,"Jhansi",2,25.45,78.57],"sgr":[199.7,279.5,"Sagar",2,23.84,78.74],"ngp":[206.2,336.1,"Nagpur",1,21.15,79.09],"adb":[195.8,367.4,"Adilabad",2,19.66,78.53],"hyd":[195.1,415.2,"Hyderabad",1,17.39,78.49],"knl":[186.8,448.0,"Kurnool",2,15.83,78.04],"atp":[178.6,472.2,"Anantapur",2,14.68,77.6],"ind":[146.3,303.1,"Indore",1,22.72,75.86],"bpl":[175.1,291.7,"Bhopal",2,23.26,77.41],"rpr":[253.4,334.0,"Raipur",2,21.25,81.63],"sol":[147.2,409.5,"Solapur",2,17.66,75.91],"vjw":[235.2,433.7,"Vijayawada",2,16.51,80.65],"rjy":[256.5,423.4,"Rajahmundry",2,17.0,81.8],"viz":[282.9,408.9,"Visakhapatnam",1,17.69,83.22],"bbs":[331.1,354.0,"Bhubaneswar",2,20.3,85.82],"kol":[378.3,306.2,"Kolkata",1,22.57,88.36],"ong":[224.0,454.9,"Ongole",2,15.5,80.05],"nlr":[222.9,477.2,"Nellore",2,14.44,79.99],"knp":[229.2,224.6,"Kanpur",2,26.45,80.33],"vns":[278.2,248.4,"Varanasi",2,25.32,82.97],"dhn":[342.4,280.3,"Dhanbad",2,23.8,86.43],"lko":[240.8,216.2,"Lucknow",2,26.85,80.95],"mdu":[188.2,572.1,"Madurai",2,9.93,78.12]};
+const EDGES=[["del","jai","NH 48"],["jai","ajm",""],["ajm","udr",""],["udr","amd","NH 48"],["amd","vad",""],["vad","sur",""],["sur","mum","NH 48"],["mum","pune",""],["pune","klp",""],["klp","bgm",""],["bgm","hub",""],["hub","dvg","NH 48"],["dvg","tmk",""],["tmk","blr",""],["blr","kgi",""],["kgi","vel","NH 48"],["vel","chn",""],["del","agr",""],["agr","gwl",""],["gwl","jhs",""],["jhs","sgr","NH 44"],["sgr","ngp",""],["ngp","adb",""],["adb","hyd","NH 44"],["hyd","knl",""],["knl","atp",""],["atp","blr","NH 44"],["kgi","slm",""],["slm","cbe","NH 544"],["slm","mdu",""],["kol","bbs",""],["bbs","viz","NH 16"],["viz","rjy",""],["rjy","vjw",""],["vjw","ong",""],["ong","nlr","NH 16"],["nlr","chn",""],["agr","knp",""],["knp","vns","NH 19"],["vns","dhn",""],["dhn","kol",""],["lko","knp",""],["del","lko",""],["pune","sol",""],["sol","hyd","NH 65"],["hyd","vjw",""],["amd","ind",""],["ind","bpl",""],["bpl","sgr",""],["mum","nsk",""],["nsk","dhu",""],["dhu","ind","NH 52"],["ngp","rpr","NH 53"],["rpr","bbs",""],["jai","agr",""],["ind","jhs",""],["dhu","ngp",""]];
+const cn=k=>C[k][2];
+const C={};Object.entries(NODES).forEach(([k,v])=>{if(v[3]===1)C[k]=[v[4],v[5],v[2]]});
+const hv=(a,b)=>{const r=Math.PI/180,A=NODES[a],B=NODES[b],d=Math.sin((B[4]-A[4])*r/2)**2+Math.cos(A[4]*r)*Math.cos(B[4]*r)*Math.sin((B[5]-A[5])*r/2)**2;return 6371*2*Math.asin(Math.sqrt(d))};
+const ADJ={};EDGES.forEach(([a,b])=>{(ADJ[a]=ADJ[a]||[]).push(b);(ADJ[b]=ADJ[b]||[]).push(a)});
+const RC={};
+function route(a,b){const key=a+'>'+b;if(RC[key])return RC[key];const dist={},prev={},Q=new Set(Object.keys(NODES));Q.forEach(k=>dist[k]=Infinity);dist[a]=0;
+ while(Q.size){let x=null;Q.forEach(k=>{if(x===null||dist[k]<dist[x])x=k});Q.delete(x);if(x===b||dist[x]===Infinity)break;(ADJ[x]||[]).forEach(v=>{const d=dist[x]+hv(x,v);if(d<dist[v]){dist[v]=d;prev[v]=x}})}
+ const nodes=[b];while(nodes[0]!==a&&prev[nodes[0]])nodes.unshift(prev[nodes[0]]);if(nodes[0]!==a)nodes.unshift(a);
+ const pts=nodes.map(k=>[NODES[k][0],NODES[k][1]]),kms=[0];for(let i=1;i<nodes.length;i++)kms.push(kms[i-1]+hv(nodes[i-1],nodes[i])*1.12);
+ return RC[key]={nodes,pts,kms,km:Math.round(kms.at(-1))}}
+const km=(a,b)=>route(a,b).km;
+const IND="M137 1 L111 10 L100 19 L99 25 L101 28 L101 30 L103 32 L111 32 L123 44 L126 45 L126 48 L118 53 L115 56 L113 61 L113 86 L114 88 L119 93 L128 96 L140 104 L145 105 L146 108 L140 111 L138 111 L132 115 L131 117 L131 130 L123 142 L120 150 L117 152 L112 153 L108 157 L104 169 L97 176 L91 179 L84 190 L78 196 L74 198 L62 199 L60 193 L58 191 L55 191 L47 195 L32 211 L31 214 L32 220 L36 224 L40 225 L44 228 L44 231 L42 234 L42 240 L46 245 L52 247 L53 254 L58 262 L57 271 L55 273 L52 273 L49 271 L44 271 L41 274 L37 274 L34 272 L26 272 L23 273 L16 270 L14 271 L12 277 L9 276 L3 277 L1 280 L1 284 L3 288 L21 305 L26 307 L35 304 L39 304 L40 305 L39 308 L29 312 L26 311 L17 311 L14 314 L14 318 L16 322 L24 328 L29 336 L42 349 L45 351 L53 353 L64 349 L74 347 L78 345 L82 339 L84 339 L86 341 L90 355 L85 365 L85 380 L86 381 L88 396 L92 408 L95 425 L96 426 L96 438 L97 439 L98 446 L104 459 L117 479 L118 486 L119 487 L119 493 L120 494 L120 497 L121 498 L126 519 L129 525 L141 538 L144 549 L150 560 L152 567 L153 577 L161 597 L164 601 L180 611 L186 611 L192 608 L198 602 L200 592 L208 588 L215 588 L220 586 L220 583 L218 581 L218 576 L221 573 L223 566 L234 566 L238 564 L238 561 L236 558 L235 531 L239 525 L243 515 L247 510 L247 507 L248 506 L245 497 L245 494 L242 487 L242 464 L244 459 L247 456 L250 455 L257 455 L261 451 L263 445 L266 443 L277 443 L283 440 L287 434 L287 429 L288 427 L295 422 L300 420 L304 416 L307 408 L311 404 L317 402 L327 392 L333 382 L342 372 L352 370 L361 365 L366 360 L371 350 L370 339 L373 336 L387 330 L392 326 L395 325 L401 325 L403 326 L407 323 L407 314 L405 309 L405 300 L402 291 L398 286 L398 283 L400 279 L400 275 L397 271 L391 269 L387 266 L387 264 L391 261 L395 256 L399 256 L403 251 L396 243 L391 241 L387 237 L387 233 L388 232 L392 232 L393 233 L401 232 L402 234 L404 235 L411 235 L414 238 L413 241 L414 251 L418 253 L436 253 L437 252 L443 252 L450 250 L457 250 L459 252 L458 261 L454 264 L453 267 L451 267 L448 270 L442 272 L439 281 L444 292 L451 298 L455 298 L457 296 L456 287 L459 283 L461 283 L465 292 L467 304 L468 305 L469 315 L472 320 L474 321 L479 321 L482 315 L481 296 L486 290 L486 279 L485 276 L486 275 L493 275 L499 271 L505 251 L505 240 L510 233 L510 228 L511 227 L510 218 L511 215 L518 210 L522 203 L527 198 L535 199 L536 200 L542 200 L544 198 L544 193 L542 191 L542 187 L546 181 L546 174 L544 172 L539 170 L532 170 L531 169 L531 165 L532 164 L531 159 L526 152 L521 149 L515 151 L507 158 L503 158 L498 155 L492 154 L490 155 L486 160 L485 166 L483 168 L480 168 L479 169 L476 168 L472 169 L470 172 L470 176 L468 178 L463 180 L457 189 L446 189 L443 187 L441 187 L441 190 L440 191 L441 197 L444 200 L451 202 L451 210 L450 211 L441 212 L440 213 L421 213 L416 216 L410 216 L409 215 L401 214 L398 211 L398 204 L396 200 L396 194 L395 192 L390 189 L386 189 L380 191 L378 193 L380 200 L377 207 L377 211 L381 216 L382 221 L381 224 L378 227 L370 227 L362 224 L352 225 L343 221 L335 221 L326 217 L320 209 L312 206 L304 206 L299 209 L292 209 L289 206 L280 201 L275 201 L267 198 L258 189 L246 183 L240 182 L238 180 L238 178 L241 175 L242 164 L253 156 L254 150 L244 144 L239 139 L228 134 L222 127 L216 125 L215 124 L213 114 L211 111 L212 108 L217 108 L225 103 L228 97 L224 91 L225 86 L223 84 L217 82 L216 79 L218 73 L225 71 L229 63 L238 54 L238 50 L242 43 L242 39 L240 35 L231 28 L223 26 L218 29 L208 29 L194 37 L191 37 L189 35 L189 31 L187 30 L180 30 L178 24 L174 20 L170 19 L165 16 L162 11 L155 4 L148 1Z";
+function partial(r,u){const L=Math.max(0,Math.min(1,u))*r.km,out=[r.pts[0]];for(let i=1;i<r.pts.length;i++){if(r.kms[i]<=L)out.push(r.pts[i]);else{const f=(L-r.kms[i-1])/((r.kms[i]-r.kms[i-1])||1),a=r.pts[i-1],b=r.pts[i];out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);break}}return out}
+function posAt(r,u){const L=Math.max(0,Math.min(1,u))*r.km;let i=1;while(i<r.kms.length-1&&r.kms[i]<L)i++;const a=r.pts[i-1],b=r.pts[i],f=Math.min(1,Math.max(0,(L-r.kms[i-1])/((r.kms[i]-r.kms[i-1])||1)));return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI]}
+const pl=p=>p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+
+const ICO={grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',inbox:'<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>',tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.4"/>',truck:'<path d="M2 6h11v10H2zM13 10h5l4 4v2h-9z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',pin:'<path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',file:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',receipt:'<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',crew:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 11l2 2 4-4"/>',wallet:'<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.8 0 5 1.5 5 4"/>',chart:'<path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',list:'<path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'};
+
+/* ChaseHorse TMS (sample) - connected to Supabase.
+   Every read goes through Supabase row security; every change is one RPC function. */
+const CFG={url:'https://rkhwuspsdiyghxlyvfwi.supabase.co',key:'sb_publishable_5u63FCEkVnPcpMa9aT87ww_wyYhNw6z',
+  traccar:'https://rkhwuspsdiyghxlyvfwi.supabase.co/functions/v1/ch/chtms_JpNjKRnf8YjABdC8Wl87_ugl'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>n==null?'—':'₹'+Math.round(n).toLocaleString('en-IN');
+const MIN=60000;
+
+/* ---------------- Supabase over plain fetch ---------------- */
+let SES=null;try{SES=JSON.parse(localStorage.getItem('ch-ses'))}catch(e){}
+const saveSes=s=>{SES=s;try{s?localStorage.setItem('ch-ses',JSON.stringify(s)):localStorage.removeItem('ch-ses')}catch(e){}};
+async function authCall(path,body){const r=await fetch(CFG.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:CFG.key,'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.msg||j.message||'Sign-in failed');return j}
+const keepSes=j=>saveSes({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),user:{id:j.user.id,email:j.user.email}});
+async function fresh(){if(SES&&Date.now()/1000>SES.expires_at-90){try{keepSes(await authCall('token?grant_type=refresh_token',{refresh_token:SES.refresh_token}))}catch(e){saveSes(null);location.reload()}}}
+async function hdr(anon){if(!anon)await fresh();const h={apikey:CFG.key,'content-type':'application/json'};if(!anon&&SES)h.Authorization='Bearer '+SES.access_token;return h}
+async function q(path){const r=await fetch(CFG.url+'/rest/v1/'+path,{headers:await hdr()});const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||'Could not load '+path.split('?')[0]);return j}
+async function rpc(fn,args,anon){const r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:await hdr(anon),body:JSON.stringify(args||{})});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j=t}if(!r.ok)throw new Error((j&&j.message)||'Action failed');return j}
+async function upload(path,file,anon){const h=await hdr(anon);h['content-type']=file.type||'application/octet-stream';const r=await fetch(CFG.url+'/storage/v1/object/documents/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:h,body:file});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error('Upload failed: '+(j.message||j.error||r.status))}return path}
+const FILEURL={};
+async function fileUrl(path){if(FILEURL[path])return FILEURL[path];const r=await fetch(CFG.url+'/storage/v1/object/authenticated/documents/'+path.split('/').map(encodeURIComponent).join('/'),{headers:await hdr()});if(!r.ok)throw new Error('File not available');return FILEURL[path]=URL.createObjectURL(await r.blob())}
+const safeName=n=>Date.now()+'-'+String(n||'file').replace(/[^\w.\-]+/g,'_').slice(-60);
+
+/* ---------------- data ---------------- */
+const TRIP_COLS='*';
+let D={me:null,trips:[],requests:[],loads:[],bids:[],ewb:[],tasks:[],docs:[],invoices:[],payables:[],orgs:[],profiles:[],notes:[],events:[],invites:[],cities:[]};
+const staff=()=>D.me&&['admin','ops'].includes(D.me.role);
+const ROLE=()=>D.me?D.me.role:'';
+async function loadAll(){
+  const r=ROLE(),S=staff();
+  const jobs={
+    trips:q('v_trips_live?select=*&order=created_at.desc'),
+    tasks:q('tasks?select=*&order=created_at.desc'),
+    docs:q('documents?select=*&order=created_at.desc'),
+    notes:q('notifications?select=*&order=created_at.desc&limit=60'),
+    orgs:q('organizations?select=id,kind,name,contact_name,phone,email,lanes,vehicle_types,fleet_size,rating,on_time_pct,active&order=name'),
+    events:q('trip_events?select=*&order=created_at.desc&limit=400'),
+    ewb:q('v_ewaybills?select=*')};
+  if(S||r==='client')Object.assign(jobs,{requests:q('requests?select=*&order=created_at.desc'),invoices:q('invoices?select=*&order=created_at.desc')});
+  if(S||r==='client'||r==='vendor')jobs.loads=q('loads?select=id,ref,request_id,client_id,from_city,to_city,material,weight_t,vehicle_type,pickup_at,status,closes_at,awarded_vendor_id,created_at&order=created_at.desc');
+  if(S||r==='vendor')Object.assign(jobs,{bids:q('v_bids?select=*&order=amount'),payables:q('payables?select=*&order=created_at.desc')});
+  if(r==='vendor')jobs.invites=q('load_invites?select=*');
+  if(S)jobs.profiles=q('profiles?select=*&order=created_at');
+  const keys=Object.keys(jobs),res=await Promise.allSettled(Object.values(jobs));
+  res.forEach((x,i)=>{if(x.status==='fulfilled')D[keys[i]]=x.value;else console.warn(keys[i],x.reason)});
+}
+const org=id=>D.orgs.find(o=>o.id===id);
+const oname=id=>(org(id)||{}).name||'—';
+const trip=id=>D.trips.find(t=>t.id==id);
+const city=c=>(NODES[c]||[])[2]||c;
+const CITIES=['del','jai','amd','sur','mum','pune','ind','ngp','hyd','blr','chn','cbe','viz','kol','lko','bpl'];
+const VEHICLES=['32 ft MXL','32 ft SXL','22 ft','20 ft','17 ft','14 ft','Trailer 40 ft','Tanker'];
+
+/* ---------------- time formatting ---------------- */
+const tm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
+const sameDay=t=>new Date(t).toDateString()===new Date().toDateString();
+const fmtT=t=>t?(sameDay(t)?tm(t):new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' '+tm(t)):'—';
+const tcell=t=>`<b class="num">${tm(t)}</b><small>${sameDay(t)?'Today':new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</small>`;
+const ago=t=>{if(!t)return 'never';const m=Math.round((Date.now()-new Date(t))/MIN);return m<1?'just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' h '+(m%60)+' m ago':Math.floor(m/1440)+' d ago'};
+const localInput=d=>{const x=new Date(d-new Date().getTimezoneOffset()*MIN);return x.toISOString().slice(0,16)};
+
+/* ---------------- status ---------------- */
+function tstatus(t){switch(t.status){
+ case 'awaiting_vehicle':return['Awaiting truck','p-ac'];case 'scheduled':return['Scheduled',''];
+ case 'in_transit':return t.live_status==='late'?['Running late','p-warn']:t.live_status==='no_signal'?['No signal','p-bad']:['On time','p-ok'];
+ case 'arrived':return['Reached, POD pending','p-ac'];case 'delivered':return['Delivered',''];default:return['Cancelled','p-bad']}}
+const pill=([l,c])=>`<span class="pill ${c}">${esc(l)}</span>`;
+const pct=t=>Math.round(Math.min(1,(+t.progress_km||0)/(+t.distance_km||1))*100);
+const col=c=>({'p-ok':'var(--ok)','p-warn':'var(--warn)','p-bad':'var(--bad)','p-ac':'var(--ink)'}[c]||'var(--mute)');
+
+/* ---------------- map (India outline, NH graph) ---------------- */
+const PJ=(()=>{const v=Object.values(NODES);const fit=(xi,yi)=>{const n=v.length,mx=v.reduce((s,p)=>s+p[xi],0)/n,my=v.reduce((s,p)=>s+p[yi],0)/n;let sxy=0,sxx=0;v.forEach(p=>{sxy+=(p[xi]-mx)*(p[yi]-my);sxx+=(p[xi]-mx)**2});const a=sxy/sxx;return[a,my-a*mx]};return{x:fit(5,0),y:fit(4,1)}})();
+const proj=(lat,lon)=>[PJ.x[0]*lon+PJ.x[1],PJ.y[0]*lat+PJ.y[1]];
+let mapN=0;const MV={x:0,y:0,w:548,init:false};let selTrip=null,trkF='all',drag=null,noClick=false,liveSize={w:900,h:700};
+const LOC={};
+function truckPos(t){const r=route(t.from_city,t.to_city),f=Math.min(1,(+t.progress_km||0)/(+t.distance_km||1));const[px,py,ang]=posAt(r,f);if(t.last_lat!=null&&t.status!=='delivered'){const[x,y]=proj(t.last_lat,t.last_lon);return[x,y,ang]}return[px,py,ang]}
+function fitTo(list){let xs=[],ys=[];list.forEach(t=>route(t.from_city,t.to_city).pts.forEach(p=>{xs.push(p[0]);ys.push(p[1])}));if(!xs.length){xs=[0,548];ys=[0,612]}
+ const pw=selTrip&&innerWidth>900?392:0,vis=Math.max(.4,(liveSize.w-pw)/liveSize.w),ar=liveSize.h/liveSize.w,pad=40,x0=Math.min(...xs)-pad,x1=Math.max(...xs)+pad,y0=Math.min(...ys)-pad,y1=Math.max(...ys)+pad;let w=Math.max((x1-x0)/vis,(y1-y0)/ar);w=Math.min(Math.max(w,80),760);MV.w=w;MV.x=x0-((w*vis)-(x1-x0))/2;MV.y=(y0+y1)/2-w*ar/2;MV.init=true}
+function mapSVG(list,opt){opt=opt||{};const sel=opt.sel;let vx,vy,vw,vh,cw=opt.cw||620;
+ if(opt.mode==='live'){cw=liveSize.w;vw=MV.w;vh=MV.w*liveSize.h/liveSize.w;vx=MV.x;vy=MV.y}
+ else if(opt.mode==='focus'){const r=route(list[0].from_city,list[0].to_city),xs=r.pts.map(p=>p[0]),ys=r.pts.map(p=>p[1]),pad=46,x0=Math.min(...xs)-pad,x1=Math.max(...xs)+pad,y0=Math.min(...ys)-pad,y1=Math.max(...ys)+pad;vw=Math.max(x1-x0,(y1-y0)*16/9);vh=vw*9/16;vx=(x0+x1)/2-vw/2;vy=(y0+y1)/2-vh/2}
+ else{vx=-8;vy=-8;vw=564;vh=628}
+ const u=vw/cw,zoomed=vw<330,selT=sel&&trip(sel),onRoute=new Set(selT?route(selT.from_city,selT.to_city).nodes:opt.mode==='focus'?route(list[0].from_city,list[0].to_city).nodes:[]);
+ let s=`<svg viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of India with truck positions"><path d="${IND}" fill="var(--land)" stroke="var(--coast)" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+ EDGES.forEach(([a,b])=>{const A=NODES[a],B=NODES[b];s+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="var(--road)" stroke-width="${zoomed?3:2}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`});
+ if(zoomed&&opt.mode==='live')EDGES.forEach(([a,b,nh])=>{if(!nh)return;const A=NODES[a],B=NODES[b],mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,tx=nh.replace('NH ',''),w=(tx.length*6.5+10)*u;s+=`<rect x="${mx-w/2}" y="${my-8*u}" width="${w}" height="${16*u}" rx="${4*u}" fill="var(--shield)"/><text x="${mx}" y="${my+4*u}" text-anchor="middle" font-size="${10.5*u}" font-weight="700" fill="#fff" font-family="Inter,sans-serif">${tx}</text>`});
+ list.forEach(t=>{const r=route(t.from_city,t.to_city),f=pct(t)/100,on=t.id===sel||opt.mode==='focus';
+  if(on)s+=`<polyline points="${pl(r.pts)}" fill="none" stroke="var(--brand)" stroke-opacity=".45" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  if(f>0)s+=`<polyline points="${pl(partial(r,f))}" fill="none" stroke="var(--brand)" stroke-opacity="${on?1:.55}" stroke-width="${on?4.5:2.6}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  const tr=on&&LOC[t.id];if(tr&&tr.length>1)s+=`<polyline points="${tr.map(p=>proj(p.lat,p.lon).map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`});
+ Object.entries(NODES).forEach(([k,n])=>{const hub=n[3]===1,rt=onRoute.has(k);if(!hub&&!zoomed&&!rt)return;const r=(hub?4:3)*u,right=n[0]>440;
+  s+=`<circle cx="${n[0]}" cy="${n[1]}" r="${r}" fill="var(--card)" stroke="${hub||rt?'var(--ink)':'var(--mute)'}" stroke-width="${1.4*u}"/><text x="${right?n[0]-r-4*u:n[0]+r+4*u}" y="${n[1]+4*u}" text-anchor="${right?'end':'start'}" font-size="${(hub?12.5:11)*u}" font-weight="${hub?600:500}" fill="${hub||rt?'var(--ink)':'var(--mute)'}" font-family="Inter,sans-serif" paint-order="stroke" stroke="var(--land)" stroke-width="${3.5*u}" stroke-linejoin="round">${n[2]}</text>`});
+ list.forEach(t=>{const[x,y,ang]=truckPos(t),c=col(tstatus(t)[1]),live=t.status==='in_transit'&&t.live_status!=='no_signal',on=t.id===sel||opt.mode==='focus',R=(on?11:9)*u;
+  let g=`<g class="mk" data-open="${t.id}">`;
+  if(on&&live)g+=`<circle cx="${x}" cy="${y}" r="${20*u}" fill="${c}" opacity=".12"/>`;
+  if(live)g+=`<circle class="ring" cx="${x}" cy="${y}" r="${10*u}" fill="none" stroke="${c}" stroke-width="${1.5*u}"/>`;
+  g+=`<circle cx="${x}" cy="${y}" r="${R+6*u}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${R}" fill="${t.status==='scheduled'||t.status==='awaiting_vehicle'?'var(--card)':c}" stroke="${t.status==='scheduled'||t.status==='awaiting_vehicle'?'var(--ink)':'#fff'}" stroke-width="${2.2*u}"/>`;
+  if(t.status==='in_transit')g+=`<path d="M${-R*.42} ${-R*.45} L${R*.55} 0 L${-R*.42} ${R*.45} L${-R*.18} 0Z" fill="#fff" transform="translate(${x} ${y}) rotate(${ang.toFixed(0)})"/>`;
+  if(opt.mode==='live'||opt.mode==='focus'){const lab=on?(t.vehicle_no||t.ref):t.ref.replace('TRP-',''),w=(lab.length*(on?6.6:6.4)+14)*u,lx=x+R+6*u;
+   g+=`<rect x="${lx}" y="${y-9*u}" width="${w}" height="${18*u}" rx="${5*u}" fill="${on?'var(--ink)':'var(--card)'}" stroke="${on?'var(--ink)':'var(--line)'}" stroke-width="${1*u}"/><text x="${lx+w/2}" y="${y+4*u}" text-anchor="middle" font-size="${11*u}" font-weight="600" fill="${on?'var(--card)':'var(--ink)'}" font-family="Inter,sans-serif">${esc(lab)}</text>`}
+  s+=g+'</g>'});
+ return s+'</svg>'}
+const activeTrips=()=>D.trips.filter(t=>['scheduled','in_transit','arrived'].includes(t.status));
+async function loadTrail(id){try{const p=await q(`locations?select=lat,lon,recorded_at,speed_kmh&trip_id=eq.${id}&order=recorded_at.asc&limit=500`);LOC[id]=p}catch(e){}}
+
+/* ---------------- navigation ---------------- */
+const NAV={
+ staff:[['overview','Overview'],['requests','Requests',()=>D.requests.filter(r=>r.status==='pending').length],['procure','Procurement',()=>D.loads.filter(l=>l.status==='bidding').length],['trips','Trips'],['tracking','Live tracking'],['docs','PODs',()=>podQueue().length],['ewb','E-way bills',()=>D.ewb.filter(e=>e.needs_extension).length],['deploy','CH Deploy'],['billing','Billing'],['partners','Vendors & clients'],['users','Users',()=>D.profiles.filter(p=>p.role==='pending').length]],
+ client:[['c-home','Dashboard'],['c-new','New requirement'],['c-ship','Shipments'],['c-bills','PODs & invoices']],
+ vendor:[['v-loads','Open loads',()=>openLoadsForMe().filter(l=>!myBid(l.id)).length],['v-trips','My trips',()=>D.trips.filter(t=>t.status==='awaiting_vehicle').length],['v-pay','Payments']],
+ field:[['f-tasks','My tasks',()=>D.tasks.filter(k=>k.status!=='done').length]],
+ pending:[['wait','Account']]};
+const IK={overview:'grid',requests:'inbox',procure:'tag',trips:'truck',tracking:'pin',docs:'file',ewb:'receipt',deploy:'crew',billing:'wallet',partners:'users',users:'users','c-home':'grid','c-new':'plus','c-ship':'truck','c-bills':'file','v-loads':'tag','v-trips':'truck','v-pay':'wallet','f-tasks':'list',wait:'grid'};
+const navKey=()=>staff()?'staff':NAV[ROLE()]?ROLE():'pending';
+const ROLE_NAME={admin:'ChaseHorse Admin',ops:'ChaseHorse Ops',client:'Client',vendor:'Vendor',field:'CH Deploy',pending:'Awaiting access'};
+let view='';
+function navHTML(){const items=NAV[navKey()],me=D.me;
+ const who=me.org_id?oname(me.org_id):ROLE_NAME[me.role];
+ $('#side').innerHTML=`<div class="brand"><div class="logo">CH</div><div><b>ChaseHorse</b><small>GELP Transport</small></div></div><nav class="nav">`+items.map(([k,l,c])=>{const n=c?c():0;const on=view===k||(view.startsWith('trip-')&&['trips','c-ship','v-trips'].includes(k));return `<a href="#${k}" class="${on?'on':''}"><svg class="ni" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[IK[k]]||''}</svg><span class="nl">${l}</span>${n?`<span class="cnt">${n}</span>`:''}</a>`}).join('')+`</nav><div style="margin-top:auto;padding:12px" class="sm"><b style="color:var(--ink);font-weight:600">${esc(me.full_name||me.email)}</b><br>${esc(ROLE_NAME[me.role]||me.role)}${me.org_id?', '+esc(who):''}<br><button class="btn s" data-act="logout" style="margin-top:10px">Sign out</button></div>`;
+ $('#mobnav').innerHTML=items.map(([k,l])=>`<a href="#${k}" class="${view===k?'on':''}">${l}</a>`).join('');
+ const unread=D.notes.filter(n=>!n.read_at).length;$('#bellN').hidden=!unread;$('#bellN').textContent=unread;
+ $('#who').textContent=(me.full_name||me.email)+' · '+(ROLE_NAME[me.role]||me.role);
+}
+
+/* ---------------- shared pieces ---------------- */
+const head=(h,p,right)=>`<div class="head"><div><h1>${h}</h1>${p?`<p>${p}</p>`:''}</div>${right?`<div class="row">${right}</div>`:''}</div>`;
+const empty=t=>`<div class="empty">${t}</div>`;
+const kpi=(l,v,s)=>`<div class="kpi"><span>${l}</span><b class="num">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+function tripRow(t){const[sl,sc]=tstatus(t),other=ROLE()==='client'?t.vendor_name:t.client_name;return `<tr class="click" data-go="trip-${t.id}"><td><b>${t.ref}</b><div class="sm">${esc(other)}</div></td><td>${esc(t.from_name)} → ${esc(t.to_name)}<div class="sm">${esc(t.vehicle_no||'Truck pending')}</div></td><td>${pill([sl,sc])}</td><td style="min-width:110px"><div class="bar ${sc==='p-ok'?'ok':sc==='p-warn'?'warn':''}"><i style="width:${pct(t)}%"></i></div><div class="sm num">${pct(t)}% of ${Math.round(t.distance_km)} km</div></td><td class="r num">${t.status==='in_transit'?fmtT(t.eta):['arrived','delivered'].includes(t.status)?'Reached':fmtT(t.planned_arrival)}</td></tr>`}
+const tripTable=list=>list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Trip</th><th>Lane</th><th>Status</th><th>Progress</th><th class="r">ETA</th></tr></thead><tbody>${list.map(tripRow).join('')}</tbody></table></div>`:empty('No trips yet.');
+function exceptions(){const a=[];D.trips.forEach(t=>{const[sl]=tstatus(t);
+  if(t.status==='in_transit'&&t.live_status==='no_signal')a.push(['p-bad',t,'No GPS for '+ago(t.last_ping_at).replace(' ago',''),'Call driver '+(t.driver_phone||'')]);
+  else if(t.status==='in_transit'&&t.live_status==='late')a.push(['p-warn',t,'Running late, ETA '+fmtT(t.eta),'Inform client']);
+  if(t.status==='awaiting_vehicle')a.push(['p-ac',t,'Vendor has not assigned a truck','Follow up with '+t.vendor_name]);
+  if(t.status==='arrived')a.push(['p-ac',t,hasPod(t.id)?'POD uploaded, verify to close':'Reached, POD pending','Open trip'])});
+ D.ewb.filter(e=>e.needs_extension).forEach(e=>{const t=trip(e.trip_id);if(t)a.push(['p-warn',t,'E-way bill expires in '+e.hours_left+' h','Extend on the EWB portal'])});
+ return a}
+const exHTML=a=>a.length?`<div class="list">${a.map(([c,t,m,act])=>`<div class="item ex" data-go="trip-${t.id}" style="cursor:pointer">${pill([t.ref,c])}<div><div style="font-weight:500">${esc(m)}</div><div class="sm">${esc(act)}</div></div></div>`).join('')}</div>`:empty('Nothing needs attention.');
+const actHTML=(list,n)=>list.length?`<ul class="tl">${list.slice(0,n||12).map(e=>`<li><span class="t">${tcell(e.created_at)}</span><span class="tx">${esc(e.text)}${e.trip_id&&trip(e.trip_id)?` <span class="sm">${trip(e.trip_id).ref}</span>`:''}</span></li>`).join('')}</ul>`:empty('No activity yet.');
+const hasPod=id=>D.docs.some(d=>d.trip_id===id&&d.kind==='pod');
+const podQueue=()=>D.trips.filter(t=>t.status==='arrived'&&hasPod(t.id));
+const openLoadsForMe=()=>D.loads.filter(l=>l.status==='bidding');
+const myBid=lid=>D.bids.find(b=>b.load_id===lid);
+const reqPill=s=>pill({pending:['Waiting for approval','p-ac'],approved:['Approved',''],rejected:['Not accepted','p-bad']}[s]||[s,'']);
+
+/* ---------------- trip detail ---------------- */
+function tripDetail(id){const t=trip(id);if(!t)return empty('Trip not found, or you do not have access to it.');
+ const[sl,sc]=tstatus(t),r=ROLE(),S=staff(),back=S?'trips':r==='client'?'c-ship':r==='vendor'?'v-trips':'f-tasks';
+ const e=D.ewb.find(x=>x.trip_id===t.id),docs=D.docs.filter(d=>d.trip_id===t.id),ev=D.events.filter(x=>x.trip_id===t.id),pod=docs.find(d=>d.kind==='pod');
+ const price=S?`${kpi('Freight / vendor cost',inr(t.freight_amount),'vendor '+inr(t.vendor_amount))}`:r==='client'?kpi('Freight',inr(t.freight_amount),'incl. service fee'):r==='vendor'?kpi('Your rate',inr(t.vendor_amount),'as awarded'):'';
+ let actions='';
+ if(r==='vendor'&&['awaiting_vehicle','scheduled'].includes(t.status))actions+=`<div class="card"><div class="ch"><h2>${t.vehicle_no?'Change truck or driver':'Assign truck and driver'}</h2><span>Starts tracking and CH Deploy loading</span></div><form data-form="assign" data-id="${t.id}" class="form"><div><label>Truck number</label><input name="v" required placeholder="TN 22 CK 4410" value="${esc(t.vehicle_no||'')}"></div><div><label>Driver name</label><input name="n" required value="${esc(t.driver_name||'')}"></div><div><label>Driver mobile (10 digits)</label><input name="p" required inputmode="numeric" placeholder="98765 43210" value="${esc(t.driver_phone||'')}"></div><div style="align-self:end"><button class="btn lg">Save truck and driver</button></div></form></div>`;
+ if((r==='vendor'||S)&&t.driver_token&&['scheduled','in_transit','arrived'].includes(t.status))actions+=driverSetup(t);
+ if(S&&t.status!=='delivered'&&t.status!=='cancelled')actions+=`<div class="card"><div class="ch"><h2>E-way bill</h2><span>${e?'Update after extending on the EWB portal':'Record after generating on the EWB portal'}</span></div><form data-form="ewb" data-id="${t.id}" class="form"><div><label>EWB number</label><input name="no" required inputmode="numeric" value="${esc(e?e.ewb_no:'')}"></div><div><label>Valid until</label><input name="vu" type="datetime-local" required value="${e?localInput(new Date(e.valid_until)):''}"></div><div style="align-self:end"><button class="btn s lg">Save e-way bill</button></div></form></div>`;
+ if(S&&t.status==='arrived')actions+=`<div class="card"><div class="ch"><h2>Close trip</h2></div>${pod?`<div class="row"><button class="btn ok" data-act="verify" data-id="${t.id}">Verify POD and close trip</button><span class="sm">Creates the client invoice and the vendor payable</span></div>`:'<p class="sm" style="margin:0">Waiting for the driver or CH Deploy to upload the POD.</p>'}</div>`;
+ const canUpload=S||r==='vendor'||(r==='field');
+ return `<a href="#${back}" class="sm" style="text-decoration:none;color:var(--tintink)">Back</a>
+ ${head(`${esc(t.from_name)} → ${esc(t.to_name)}`,`${t.ref}, ${esc(t.client_name)}, ${esc(t.material||'')}${t.weight_t?', '+t.weight_t+' t':''}`,pill([sl,sc]))}
+ <div class="kpis">${kpi('Covered',pct(t)+'%',Math.round(t.progress_km)+' / '+Math.round(t.distance_km)+' km')}${kpi(t.status==='in_transit'?'Arrives around':'Planned arrival',t.status==='in_transit'?fmtT(t.eta):fmtT(t.planned_arrival),'promised '+fmtT(t.planned_arrival))}${kpi('Last GPS',t.last_ping_at?ago(t.last_ping_at):'—',t.last_source?'via '+(t.last_source==='web'?'driver web link':'CH tracker app'):'waiting for first position')}${price}</div>
+ <div class="grid2"><div><div class="card"><div class="fig sm">${mapSVG([t],{mode:'focus',sel:t.id,cw:640})}</div></div>${actions}
+ <div class="card"><div class="ch"><h2>Documents</h2><span>Private to this trip</span></div>${docs.length?`<div class="list">${docs.map(d=>`<div class="item"><span class="t">${tcell(d.created_at)}</span><div><b style="font-weight:600">${d.kind.toUpperCase()}</b> ${d.verified?pill(['Verified','p-ok']):''}<div class="sm">${esc(d.storage_path.split('/').pop())}</div></div><button class="btn s" data-act="openfile" data-path="${esc(d.storage_path)}">Open</button></div>`).join('')}</div>`:empty('No documents yet.')}
+ ${canUpload?`<form data-form="doc" data-id="${t.id}" class="row" style="margin-top:12px"><select name="k" class="sm" aria-label="Document type"><option value="pod">POD</option><option value="lr">LR copy</option><option value="invoice">Invoice</option><option value="photo">Photo</option><option value="other">Other</option></select><input type="file" name="f" required accept="image/*,application/pdf" style="width:auto;flex:1"><button class="btn s">Upload</button></form>`:''}</div></div>
+ <div><div class="card"><dl><dt>Client</dt><dd>${esc(t.client_name)}</dd><dt>Vendor</dt><dd>${esc(t.vendor_name)}</dd><dt>Truck</dt><dd>${esc(t.vehicle_no||'Not assigned yet')}</dd><dt>Driver</dt><dd>${t.driver_name?esc(t.driver_name)+`, <a class="num" href="tel:+91${esc(t.driver_phone)}">${esc(t.driver_phone)}</a>`:'—'}</dd><dt>E-way bill</dt><dd>${e?`<span class="num">${esc(e.ewb_no)}</span>, valid till ${fmtT(e.valid_until)}`:'—'}</dd><dt>Pickup</dt><dd>${fmtT(t.pickup_at)}</dd></dl></div>
+ <div class="card"><div class="ch"><h2>Timeline</h2><span>Newest first</span></div>${actHTML(ev,20)}</div></div></div>`}
+function driverSetup(t){const link=location.origin+location.pathname+'#d='+t.driver_token;
+ const msg=`ChaseHorse trip ${t.ref} (${t.from_name} to ${t.to_name}). Open this link and allow location while driving: ${link}`;
+ return `<div class="card"><div class="ch"><h2>Driver tracking</h2><span>Choose one for ${esc(t.driver_name)}</span></div>
+ <dl><dt>Best: tracker app</dt><dd>Install <b>Traccar Client</b> (free, Play Store / App Store). Works with the phone locked.<br><span class="sm">Device identifier</span> <b class="num">${esc(t.driver_phone)}</b><br><span class="sm">Server URL</span> <code style="font-size:12px;word-break:break-all">${esc(CFG.traccar)}</code><br><span class="sm">Location accuracy: High. Frequency: 60 s.</span></dd>
+ <dt>Quick: web link</dt><dd>Works while the page stays open.<div class="row" style="margin-top:6px"><button class="btn s" data-act="copy" data-text="${esc(link)}">Copy link</button><a class="btn s" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/91${esc(t.driver_phone)}?text=${encodeURIComponent(msg)}">Send on WhatsApp</a></div></dd></dl></div>`}
+
+/* ---------------- tracking console ---------------- */
+function trkRows(list){return list.map(t=>{const[sl,sc]=tstatus(t);return `<div class="trow ${t.id===selTrip?'on':''}" data-sel="${t.id}" tabindex="0"><div class="row sp"><b>${esc(t.vehicle_no||t.ref)}</b>${pill([sl,sc])}</div><div class="sm" style="color:var(--ink);margin-top:2px">${esc(t.from_name)} → ${esc(t.to_name)}</div><div class="bar ${sc==='p-warn'?'warn':sc==='p-bad'?'bad':sc==='p-ok'?'ok':''}" style="margin:10px 0 6px"><i style="width:${pct(t)}%"></i></div><div class="row sp sm"><span>${t.ref}${t.driver_name?', '+esc(t.driver_name):''}</span><span class="num">${t.status==='in_transit'?'ETA '+fmtT(t.eta):ago(t.last_ping_at)}</span></div></div>`}).join('')||empty('No trucks on the road right now.')}
+function vpanel(t){if(!t)return '';const[sl,sc]=tstatus(t),r=route(t.from_city,t.to_city),done=+t.progress_km||0;
+ const wps=r.nodes.map((n,i)=>({name:NODES[n][2],km:r.kms[i]*(+t.distance_km)/(r.km||1),passed:r.kms[i]*(+t.distance_km)/(r.km||1)<=done+.5}));const nx=wps.find(w=>!w.passed);
+ return `<div class="vpanel"><div class="vp-h"><div><b style="font-size:16px">${esc(t.vehicle_no||t.ref)}</b><div class="sm">${t.ref}, ${esc(t.client_name)}</div></div><div class="row">${pill([sl,sc])}<button class="btn s" data-act="unsel" aria-label="Close">×</button></div></div><div class="vp-b">
+ <div class="vp-stats"><div><span>Speed</span><b class="num">${t.status==='in_transit'&&t.last_speed_kmh!=null?Math.round(t.last_speed_kmh):'—'}</b><small>km/h</small></div><div><span>Left</span><b class="num">${Math.round(t.remaining_km)}</b><small>km</small></div><div><span>ETA</span><b class="num">${t.status==='in_transit'?tm(t.eta):'—'}</b><small>${t.status==='in_transit'&&!sameDay(t.eta)?new Date(t.eta).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'&nbsp;'}</small></div></div>
+ <dl><dt>Last position</dt><dd>${ago(t.last_ping_at)}${t.last_source?', '+(t.last_source==='web'?'web link':'tracker app'):''}</dd><dt>Driver</dt><dd>${t.driver_name?esc(t.driver_name)+`, <a href="tel:+91${esc(t.driver_phone)}" class="num">${esc(t.driver_phone)}</a>`:'—'}</dd><dt>Vendor</dt><dd>${esc(t.vendor_name)}</dd></dl>
+ ${nx?`<div class="vp-next">Next: <b>${esc(nx.name)}</b>, about ${Math.max(0,Math.round(nx.km-done))} km</div>`:''}
+ <h3 style="margin:18px 0 8px">Route</h3><ul class="wps">${wps.map(w=>`<li class="${w.passed?'done':w===nx?'next':''}"><span class="wd"></span><span class="wn">${esc(w.name)}</span><span class="sm num">${Math.round(w.km)} km</span></li>`).join('')}</ul>
+ <div class="row" style="margin-top:16px"><button class="btn s" data-go="trip-${t.id}">Open trip</button></div></div></div>`}
+function trackingView(){const all=activeTrips(),cnt={all:all.length,moving:all.filter(t=>t.status==='in_transit').length,alert:all.filter(t=>['late','no_signal'].includes(t.live_status)).length,yard:all.filter(t=>t.status!=='in_transit').length};
+ const list=all.filter(t=>trkF==='all'||(trkF==='moving'&&t.status==='in_transit')||(trkF==='alert'&&['late','no_signal'].includes(t.live_status))||(trkF==='yard'&&t.status!=='in_transit'));
+ if(!MV.init)fitTo(all.length?all:[]);
+ return `<div class="trk"><div class="trk-list"><div class="trk-h"><h1>Live tracking</h1><div class="chips">${[['all','All'],['moving','Moving'],['alert','Alerts'],['yard','Waiting']].map(([k,l])=>`<button class="chip ${trkF===k?'on':''}" data-trkf="${k}">${l} <span>${cnt[k]}</span></button>`).join('')}</div></div><div class="trk-items">${trkRows(list)}</div></div>
+ <div class="trk-map"><div id="livemap">${mapSVG(all,{mode:'live',sel:selTrip})}</div><div class="mapctl"><button data-act="zin" aria-label="Zoom in">+</button><button data-act="zout" aria-label="Zoom out">−</button><button data-act="fit" aria-label="Show all" style="font-size:13px">All</button></div>
+ <div class="maplegend"><span><i style="background:var(--ok)"></i>On time</span><span><i style="background:var(--warn)"></i>Late</span><span><i style="background:var(--bad)"></i>No signal</span><span><i style="background:#fff;border:1.5px solid var(--ink)"></i>Waiting</span></div>${vpanel(selTrip&&trip(selTrip))}</div></div>`}
+function zoom(f){const ar=liveSize.h/liveSize.w,mx=MV.x+MV.w/2,my=MV.y+MV.w*ar/2,nw=Math.min(760,Math.max(50,MV.w*f));MV.x=mx-nw/2;MV.y=my-nw*ar/2;MV.w=nw;render()}
+
+/* ---------------- views ---------------- */
+const V={};
+V.overview=()=>{const act=D.trips.filter(t=>t.status==='in_transit'),ot=act.filter(t=>t.live_status==='on_time').length,ex=exceptions();
+ return head('Overview','Every shipment, bid and document, live from the database.',`<button class="btn" data-go="tracking">Open live tracking</button>`)+
+ `<div class="kpis">${kpi('On the road',act.length,ot+' on time')}${kpi('Needs attention',ex.length,'see list below')}${kpi('Open requests',D.requests.filter(r=>r.status==='pending').length,'waiting for approval')}${kpi('Loads in bidding',D.loads.filter(l=>l.status==='bidding').length,D.bids.length+' bids received')}${kpi('Delivered',D.trips.filter(t=>t.status==='delivered').length,'all time')}</div>
+ <div class="grid2"><div><div class="card"><div class="ch"><h2>Needs attention</h2><span>${ex.length} items</span></div>${exHTML(ex)}</div><div class="card"><div class="ch"><h2>Trips</h2><a href="#trips" class="sm">All trips</a></div>${tripTable(D.trips.slice(0,8))}</div></div>
+ <div><div class="card"><div class="ch"><h2>Map</h2><span>${activeTrips().length} active</span></div><div class="fig">${mapSVG(activeTrips(),{})}</div></div><div class="card"><div class="ch"><h2>Activity</h2></div>${actHTML(D.events,10)}</div></div></div>`};
+V.requests=()=>{const p=D.requests.filter(r=>r.status==='pending'),o=D.requests.filter(r=>r.status!=='pending');
+ const rows=(l,act)=>l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Lane</th><th>Load</th><th>Pickup</th><th>Status</th>${act?'<th class="r">Action</th>':''}</tr></thead><tbody>${l.map(r=>`<tr><td><b>${r.ref}</b><div class="sm">${esc(oname(r.client_id))}</div></td><td>${city(r.from_city)} → ${city(r.to_city)}<div class="sm">${Math.round(km(r.from_city,r.to_city))} km</div></td><td>${esc(r.material)}, ${r.weight_t} t<div class="sm">${esc(r.vehicle_type)}</div></td><td class="num">${fmtT(r.pickup_at)}</td><td>${reqPill(r.status)}</td>${act?`<td class="r"><div class="row" style="justify-content:flex-end"><button class="btn s" data-act="reject" data-id="${r.id}">Reject</button><button class="btn" data-act="approve" data-id="${r.id}">Approve and invite vendors</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`:empty('Nothing here.');
+ return head('Requests','Client requirements. Approving opens bidding and alerts vendors on that lane.')+`<div class="card"><div class="ch"><h2>Waiting for approval</h2><span>${p.length}</span></div>${rows(p,true)}</div><div class="card"><div class="ch"><h2>Earlier</h2></div>${rows(o.slice(0,20))}</div>`};
+V.procure=()=>{const L=D.loads;return head('Procurement','Bids from invited vendors. Award one to create the trip.')+(L.length?L.map(l=>{const bids=D.bids.filter(b=>b.load_id===l.id),open=l.status==='bidding';return `<div class="card"><div class="ch"><div><h2>${l.ref}: ${city(l.from_city)} → ${city(l.to_city)}</h2><span>${esc(oname(l.client_id))}, ${esc(l.material)}, ${l.weight_t} t, ${esc(l.vehicle_type)}, pickup ${fmtT(l.pickup_at)}</span></div>${open?pill([new Date(l.closes_at)>new Date()?'Bidding until '+fmtT(l.closes_at):'Bidding closed','p-ac']):pill(['Awarded to '+oname(l.awarded_vendor_id),''])}</div>
+ ${bids.length?`<div class="scroll"><table><thead><tr><th>Vendor</th><th class="r">Bid</th><th class="r">Per km</th><th class="r">On time</th><th class="r">Client pays</th>${open?'<th></th>':''}</tr></thead><tbody>${bids.map((b,i)=>`<tr><td><b>${esc(b.vendor_name)}</b>${i===0?' '+pill(['Lowest','p-ok']):''}</td><td class="r num">${inr(b.amount)}</td><td class="r num">₹${b.rate_per_km??'—'}</td><td class="r num">${b.on_time_pct??'—'}%</td><td class="r num">${inr(b.amount*1.08)}</td>${open?`<td class="r"><button class="btn" data-act="award" data-load="${l.id}" data-vendor="${b.vendor_id}">Award</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:empty('No bids yet. Invited vendors were alerted on the portal and WhatsApp.')}</div>`}).join(''):empty('No loads yet. Approve a request to start bidding.'))};
+V.trips=()=>head('Trips',D.trips.length+' trips')+`<div class="card">${tripTable(D.trips)}</div>`;
+V.docs=()=>{const qd=podQueue();return head('PODs','Verify the POD to close the trip and raise the invoice.')+`<div class="card"><div class="ch"><h2>To verify</h2><span>${qd.length}</span></div>${qd.length?`<div class="list">${qd.map(t=>`<div class="item"><div style="flex:1"><b>${t.ref}</b> ${esc(t.from_name)} → ${esc(t.to_name)}<div class="sm">${esc(t.client_name)}, ${esc(t.vehicle_no||'')}</div></div><button class="btn s" data-act="openfile" data-path="${esc(D.docs.find(d=>d.trip_id===t.id&&d.kind==='pod').storage_path)}">View POD</button><button class="btn ok" data-act="verify" data-id="${t.id}">Verify and close</button></div>`).join('')}</div>`:empty('No PODs waiting.')}</div>`};
+V.ewb=()=>head('E-way bills','Generated on the government EWB portal, tracked here against the truck’s progress.')+`<div class="card">${D.ewb.length?`<div class="scroll"><table class="stack"><thead><tr><th>Trip</th><th>EWB number</th><th>Valid until</th><th class="r">Hours left</th><th class="r">Km left</th><th>Status</th></tr></thead><tbody>${D.ewb.map(e=>`<tr class="click" data-go="trip-${e.trip_id}"><td><b>${e.trip_ref}</b></td><td class="num">${esc(e.ewb_no)}</td><td class="num">${fmtT(e.valid_until)}</td><td class="r num">${['delivered','cancelled'].includes(e.trip_status)?'—':e.hours_left}</td><td class="r num">${Math.round(e.remaining_km)}</td><td>${['delivered','cancelled'].includes(e.trip_status)?pill(['Closed','']):e.needs_extension?pill(['Extend now','p-warn']):e.hours_left<0?pill(['Expired','p-bad']):pill(['Valid','p-ok'])}</td></tr>`).join('')}</tbody></table></div>`:empty('No e-way bills recorded. Add one from a trip.')}</div>`;
+V.deploy=()=>{const F=D.profiles.filter(p=>p.role==='field');return head('CH Deploy','Loading and unloading supervision, POD and document collection.')+`<div class="card">${D.tasks.length?`<div class="scroll"><table class="stack"><thead><tr><th>Task</th><th>Site</th><th>Professional</th><th>Checklist</th><th>Status</th></tr></thead><tbody>${D.tasks.map(k=>{const done=k.checklist.filter(c=>c.done).length;return `<tr><td><b>${k.ref}</b><div class="sm">${k.type}${k.trip_id&&trip(k.trip_id)?', '+trip(k.trip_id).ref:''}</div></td><td>${esc(k.site||'')}</td><td>${k.status==='done'?esc((D.profiles.find(p=>p.id===k.assignee_id)||{}).full_name||'—'):`<select class="sm" data-assign="${k.id}" aria-label="Assign professional"><option value="">Not assigned</option>${F.map(p=>`<option value="${p.id}" ${p.id===k.assignee_id?'selected':''}>${esc(p.full_name||p.email)}${p.base_city?' ('+city(p.base_city)+')':''}</option>`).join('')}</select>`}</td><td class="num">${done} / ${k.checklist.length}</td><td>${pill(k.status==='done'?['Signed off','p-ok']:k.status==='onsite'?['On site','p-ac']:['Scheduled',''])}</td></tr>`}).join('')}</tbody></table></div>`:empty('Tasks appear when a vendor assigns a truck.')}</div>`};
+V.billing=()=>head('Billing','Client invoices and vendor payments, created when a POD is verified.')+`<div class="grid2"><div class="card"><div class="ch"><h2>Client invoices</h2></div>${D.invoices.length?`<div class="scroll"><table><thead><tr><th>Invoice</th><th>Client</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>${D.invoices.map(i=>`<tr><td><b>${i.ref}</b><div class="sm">${trip(i.trip_id)?trip(i.trip_id).ref:''}</div></td><td>${esc(oname(i.client_id))}</td><td class="r num">${inr(i.amount)}</td><td>${pill(i.status==='paid'?['Paid','p-ok']:['Sent','p-ac'])}</td><td class="r">${i.status!=='paid'?`<button class="btn s" data-act="paid" data-id="${i.id}">Mark paid</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('No invoices yet.')}</div>
+ <div class="card"><div class="ch"><h2>Vendor payments</h2></div>${D.payables.length?`<div class="scroll"><table><thead><tr><th>Payment</th><th>Vendor</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>${D.payables.map(p=>`<tr><td><b>${p.ref}</b><div class="sm">${trip(p.trip_id)?trip(p.trip_id).ref:''}</div></td><td>${esc(oname(p.vendor_id))}</td><td class="r num">${inr(p.amount)}</td><td>${pill(p.status==='paid'?['Paid','p-ok']:p.status==='approved'?['Approved','p-ac']:['Pending',''])}</td><td class="r">${p.status!=='paid'?`<button class="btn s" data-act="advance" data-id="${p.id}">${p.status==='pending'?'Approve':'Mark paid'}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:empty('No payments yet.')}</div></div>`;
+V.partners=()=>{const row=o=>`<tr><td><b>${esc(o.name)}</b><div class="sm">${esc(o.contact_name||'')}${o.phone?', '+esc(o.phone):''}</div></td><td>${(o.lanes||[]).map(city).join(', ')||'—'}</td><td>${(o.vehicle_types||[]).join(', ')||'Any'}</td><td class="r num">${o.on_time_pct??'—'}${o.on_time_pct!=null?'%':''}</td></tr>`;
+ return head('Vendors & clients')+`<div class="card"><div class="ch"><h2>Vendors</h2><span>Invited to bid on loads touching their lanes</span></div><div class="scroll"><table class="stack"><thead><tr><th>Vendor</th><th>Lanes</th><th>Trucks</th><th class="r">On time</th></tr></thead><tbody>${D.orgs.filter(o=>o.kind==='vendor').map(row).join('')}</tbody></table></div></div><div class="card"><div class="ch"><h2>Clients</h2></div><div class="list">${D.orgs.filter(o=>o.kind==='client').map(o=>`<div class="item"><div><b>${esc(o.name)}</b><div class="sm">${esc(o.contact_name||'')}</div></div></div>`).join('')}</div></div>`};
+V.users=()=>{const adm=ROLE()==='admin';return head('Users',adm?'New sign-ups wait here. Give each a role and company.':'Only an admin can change roles.')+`<div class="card"><div class="scroll"><table class="stack"><thead><tr><th>User</th><th>Role</th><th>Company</th><th>Base city</th>${adm?'<th></th>':''}</tr></thead><tbody>${D.profiles.map(p=>adm?`<tr data-user="${p.id}"><td><b>${esc(p.full_name||'—')}</b><div class="sm">${esc(p.email)}</div></td><td><select class="sm" name="role">${['pending','admin','ops','client','vendor','field'].map(r=>`<option ${r===p.role?'selected':''}>${r}</option>`).join('')}</select></td><td><select class="sm" name="org"><option value="">ChaseHorse</option>${D.orgs.map(o=>`<option value="${o.id}" ${o.id===p.org_id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></td><td><select class="sm" name="city"><option value="">—</option>${CITIES.map(c=>`<option value="${c}" ${c===p.base_city?'selected':''}>${city(c)}</option>`).join('')}</select></td><td class="r"><button class="btn s" data-act="saveuser" data-id="${p.id}">Save</button></td></tr>`:`<tr><td><b>${esc(p.full_name||'—')}</b><div class="sm">${esc(p.email)}</div></td><td>${p.role}</td><td>${p.org_id?esc(oname(p.org_id)):'ChaseHorse'}</td><td>${p.base_city?city(p.base_city):'—'}</td></tr>`).join('')}</tbody></table></div></div>`};
+V.tracking=trackingView;
+/* client */
+V['c-home']=()=>{const T=D.trips,act=T.filter(t=>t.status==='in_transit');return head('Dashboard',esc(oname(D.me.org_id)),`<button class="btn" data-go="c-new">New requirement</button>`)+`<div class="kpis">${kpi('On the way',act.length,act.filter(t=>t.live_status==='on_time').length+' on time')}${kpi('Open requests',D.requests.filter(r=>r.status==='pending').length)}${kpi('Delivered',T.filter(t=>t.status==='delivered').length)}${kpi('Invoices due',D.invoices.filter(i=>i.status!=='paid').length,inr(D.invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+ +i.amount,0)))}</div>
+ <div class="grid2"><div><div class="card"><div class="ch"><h2>Shipments</h2></div>${tripTable(T.slice(0,10))}</div><div class="card"><div class="ch"><h2>Your requests</h2></div>${reqList()}</div></div><div><div class="card"><div class="ch"><h2>Where your trucks are</h2></div><div class="fig">${mapSVG(activeTrips(),{})}</div></div><div class="card"><div class="ch"><h2>Updates</h2></div>${actHTML(D.events,8)}</div></div></div>`};
+const reqList=()=>D.requests.length?`<div class="list">${D.requests.slice(0,10).map(r=>`<div class="item"><span class="t">${tcell(r.created_at)}</span><div><b>${r.ref}</b> ${city(r.from_city)} → ${city(r.to_city)}<div class="sm">${esc(r.material)}, ${r.weight_t} t, pickup ${fmtT(r.pickup_at)}</div></div>${reqPill(r.status)}</div>`).join('')}</div>`:empty('No requests yet.');
+V['c-new']=()=>head('New requirement','ChaseHorse approves it, finds the transporter and keeps you updated.')+`<div class="card" style="max-width:860px"><form data-form="request" class="form">
+ <div><label>From</label><select name="from" required>${CITIES.map(c=>`<option value="${c}">${city(c)}</option>`).join('')}</select></div>
+ <div><label>To</label><select name="to" required>${CITIES.map(c=>`<option value="${c}" ${c==='blr'?'selected':''}>${city(c)}</option>`).join('')}</select></div>
+ <div><label>Material</label><input name="mat" required placeholder="Emulsion paint, 400 drums"></div>
+ <div><label>Weight (tonnes)</label><input name="wt" type="number" min="0.5" step="0.5" required value="9"></div>
+ <div><label>Vehicle</label><select name="veh">${VEHICLES.map(v=>`<option>${v}</option>`).join('')}</select></div>
+ <div><label>Pickup</label><input name="pick" type="datetime-local" required value="${localInput(new Date(Date.now()+20*3600000))}"></div>
+ <div style="grid-column:1/-1"><label>Notes for ChaseHorse (optional)</label><textarea name="notes" rows="2"></textarea></div>
+ <div><button class="btn lg">Send requirement</button></div></form></div>`;
+V['c-ship']=()=>head('Shipments')+`<div class="card">${tripTable(D.trips)}</div><div class="card"><div class="ch"><h2>Requests</h2></div>${reqList()}</div>`;
+V['c-bills']=()=>head('PODs & invoices')+`<div class="card">${D.invoices.length?`<div class="scroll"><table><thead><tr><th>Invoice</th><th>Trip</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>${D.invoices.map(i=>{const p=D.docs.find(d=>d.trip_id===i.trip_id&&d.kind==='pod');return `<tr><td><b>${i.ref}</b><div class="sm">${fmtT(i.created_at)}</div></td><td>${trip(i.trip_id)?`<a href="#trip-${i.trip_id}">${trip(i.trip_id).ref}</a>`:''}</td><td class="r num">${inr(i.amount)}</td><td>${pill(i.status==='paid'?['Paid','p-ok']:['Due','p-ac'])}</td><td class="r">${p?`<button class="btn s" data-act="openfile" data-path="${esc(p.storage_path)}">POD</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:empty('Invoices appear after delivery.')}</div>`;
+/* vendor */
+V['v-loads']=()=>{const L=openLoadsForMe();return head('Open loads','Loads on your lanes. Quote your all-inclusive price.')+(L.length?L.map(l=>{const b=myBid(l.id),open=new Date(l.closes_at)>new Date();return `<div class="card"><div class="ch"><div><h2>${l.ref}: ${city(l.from_city)} → ${city(l.to_city)}</h2><span>${esc(l.material)}, ${l.weight_t} t, ${esc(l.vehicle_type)}, about ${Math.round(km(l.from_city,l.to_city))} km, pickup ${fmtT(l.pickup_at)}</span></div>${pill(open?['Closes '+fmtT(l.closes_at),'p-ac']:['Closed',''])}</div>
+ ${open?`<form data-form="bid" data-id="${l.id}" class="row"><input name="amt" type="number" min="1000" step="100" required placeholder="Your price in ₹" value="${b?Math.round(b.amount):''}" style="max-width:220px"><button class="btn">${b?'Update bid':'Place bid'}</button>${b?`<span class="sm">Your bid: ${inr(b.amount)}</span>`:''}</form>`:b?`<p class="sm" style="margin:0">Your bid: ${inr(b.amount)}</p>`:''}</div>`}).join(''):empty('No open loads right now. You get a WhatsApp alert when one opens.'))};
+V['v-trips']=()=>{const w=D.trips.filter(t=>t.status==='awaiting_vehicle');return head('My trips')+(w.length?`<div class="card"><div class="ch"><h2>Assign truck and driver</h2><span>${w.length}</span></div><div class="list">${w.map(t=>`<div class="item" data-go="trip-${t.id}" style="cursor:pointer"><div style="flex:1"><b>${t.ref}</b> ${esc(t.from_name)} → ${esc(t.to_name)}<div class="sm">Pickup ${fmtT(t.pickup_at)}, ${inr(t.vendor_amount)}</div></div><button class="btn">Assign</button></div>`).join('')}</div></div>`:'')+`<div class="card">${tripTable(D.trips)}</div>`};
+V['v-pay']=()=>head('Payments','Released after ChaseHorse verifies the POD.')+`<div class="card">${D.payables.length?`<div class="scroll"><table><thead><tr><th>Payment</th><th>Trip</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${D.payables.map(p=>`<tr><td><b>${p.ref}</b></td><td>${trip(p.trip_id)?trip(p.trip_id).ref:''}</td><td class="r num">${inr(p.amount)}</td><td>${pill(p.status==='paid'?['Paid','p-ok']:p.status==='approved'?['Approved','p-ac']:['Processing',''])}</td></tr>`).join('')}</tbody></table></div>`:empty('No payments yet.')}</div>`;
+/* field */
+V['f-tasks']=()=>{const T=D.tasks;return head('My tasks','Check in at the site, tick every item, then sign off.')+(T.length?T.map(k=>{const t=trip(k.trip_id),all=k.checklist.every(c=>c.done);return `<div class="card"><div class="ch"><div><h2>${k.ref}: ${k.type[0].toUpperCase()+k.type.slice(1)}</h2><span>${esc(k.site||'')}${t?`, ${t.ref}, ${esc(t.vehicle_no||'')}`:''}</span></div>${pill(k.status==='done'?['Signed off','p-ok']:k.status==='onsite'?['On site','p-ac']:['Scheduled',''])}</div>
+ ${t?`<p class="sm" style="margin:0 0 10px">Driver ${esc(t.driver_name||'—')}${t.driver_phone?`, <a href="tel:+91${esc(t.driver_phone)}">${esc(t.driver_phone)}</a>`:''}</p>`:''}
+ <div class="list">${k.checklist.map((c,i)=>`<label class="item" style="margin:0;color:var(--ink);font-size:15px;align-items:center;cursor:${k.status==='onsite'?'pointer':'default'}"><input type="checkbox" data-tick="${k.id}" data-i="${i}" ${c.done?'checked':''} ${k.status!=='onsite'?'disabled':''} style="width:20px;min-height:20px;height:20px">${esc(c.item)}</label>`).join('')}</div>
+ <div class="row" style="margin-top:12px">${k.status==='scheduled'?`<button class="btn lg" data-act="checkin" data-id="${k.id}">I am at the site</button>`:k.status==='onsite'?`<button class="btn ok lg" data-act="complete" data-id="${k.id}" ${all?'':'disabled'}>Sign off ${k.type}</button>`:`<span class="sm">Signed off ${fmtT(k.completed_at)}</span>`}</div>
+ ${t&&k.status!=='scheduled'?`<form data-form="doc" data-id="${t.id}" class="row" style="margin-top:12px"><select name="k" class="sm" aria-label="Document type"><option value="photo">Photo</option><option value="pod">POD</option><option value="lr">LR copy</option><option value="other">Other</option></select><input type="file" name="f" accept="image/*,application/pdf" capture="environment" required style="width:auto;flex:1"><button class="btn s">Upload</button></form>`:''}</div>`}).join(''):empty('No tasks assigned to you.'))};
+V.wait=()=>head('Account waiting for access','A ChaseHorse admin will give your login a role. Then sign in again.',`<button class="btn s" data-act="logout">Sign out</button>`);
+
+/* ---------------- render ---------------- */
+function defaultView(){return{staff:'overview',client:'c-home',vendor:'v-loads',field:'f-tasks',pending:'wait'}[navKey()]}
+function render(){if(!D.me)return;
+ if(!view)view=defaultView();
+ const allowed=NAV[navKey()].some(([k])=>k===view)||(view.startsWith('trip-')&&navKey()!=='pending');if(!allowed)view=defaultView();
+ navHTML();const el=$('#view'),trk=view==='tracking';
+ document.body.classList.toggle('is-trk',trk);el.className='wrap'+(trk?' full':'');
+ const keep=trk&&$('#livemap')?null:null;
+ el.innerHTML=view.startsWith('trip-')?tripDetail(+view.slice(5)):(V[view]||V[defaultView()])();
+ if(trk){const m=$('#livemap');if(m){const r=m.getBoundingClientRect();if(r.width&&(Math.abs(r.width-liveSize.w)>2||Math.abs(r.height-liveSize.h)>2)){liveSize={w:r.width,h:r.height};if(!MV.userMoved)fitTo(activeTrips());m.innerHTML=mapSVG(activeTrips(),{mode:'live',sel:selTrip})}}}
+}
+function drawDrawer(){$('#drawer').innerHTML=`<div class="drawer" role="dialog" aria-label="Notifications"><div class="row sp"><h2>Notifications</h2><button class="btn s" data-act="closedrawer">Close</button></div><p class="sm">Portal alerts. WhatsApp and email copies go to the same people.</p><div class="list">${D.notes.length?D.notes.map(n=>`<div class="item" ${n.link?`data-note="${esc(n.link)}" style="cursor:pointer"`:''}><span class="t">${tcell(n.created_at)}</span><div><div style="font-weight:${n.read_at?400:600}">${esc(n.title)}</div><div class="sm">${esc((n.channels||'portal').split(',').join(', '))}</div></div></div>`).join(''):empty('Nothing yet.')}</div></div>`}
+function toast(text,sub,bad){const el=document.createElement('div');el.className='toast';if(bad)el.style.borderColor='var(--warn)';el.innerHTML=esc(text)+(sub?`<small>${esc(sub)}</small>`:'');$('#toasts').prepend(el);setTimeout(()=>el.remove(),bad?7000:4200);while($('#toasts').children.length>3)$('#toasts').lastChild.remove()}
+function go(v){if(location.hash!=='#'+v)location.hash=v;else{view=v;render()}window.scrollTo(0,0)}
+function noteLink(l){const[a,b]=l.split('/');return a==='trips'?'trip-'+b:a==='tasks'?'f-tasks':a==='loads'?(staff()?'procure':'v-loads'):a==='requests'?(staff()?'requests':'c-ship'):a==='payments'?'v-pay':defaultView()}
+
+/* ---------------- refresh: realtime signal + polling ---------------- */
+let busy=false,again=false;
+async function refresh(){if(busy){again=true;return}busy=true;try{await loadAll();if(selTrip&&view==='tracking')await loadTrail(selTrip);if(!document.querySelector('input:focus,select:focus,textarea:focus'))render();else navHTML()}catch(e){console.warn(e)}busy=false;if(again){again=false;refresh()}}
+let ws=null,hb=null,wsRef=1;
+function realtime(){try{if(ws)ws.close();ws=new WebSocket(CFG.url.replace('https','wss')+'/realtime/v1/websocket?apikey='+CFG.key+'&vsn=1.0.0');
+ ws.onopen=()=>{ws.send(JSON.stringify({topic:'realtime:ch-tms',event:'phx_join',ref:String(wsRef++),payload:{config:{broadcast:{self:false},presence:{key:''},postgres_changes:[{event:'*',schema:'public',table:'notifications'},{event:'INSERT',schema:'public',table:'locations'}]},access_token:SES.access_token}}));clearInterval(hb);hb=setInterval(()=>{if(ws.readyState===1){ws.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(wsRef++)}));fresh().then(()=>ws.send(JSON.stringify({topic:'realtime:ch-tms',event:'access_token',payload:{access_token:SES.access_token},ref:String(wsRef++)})))}},25000)};
+ let t=null;ws.onmessage=m=>{let j;try{j=JSON.parse(m.data)}catch(e){return}if(j.event==='postgres_changes'){const rec=j.payload&&j.payload.data&&j.payload.data.record;if(rec&&rec.title&&j.payload.data.table==='notifications')toast(rec.title,'Just now');clearTimeout(t);t=setTimeout(refresh,600)}};
+ ws.onclose=()=>{clearInterval(hb);setTimeout(()=>{if(SES)realtime()},5000)}}catch(e){}}
+
+/* ---------------- actions ---------------- */
+async function act(fn,ok){try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok);await refresh();return r}catch(e){toast(e.message,'Nothing was changed',true)}}
+document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]');if(g&&!e.target.closest('button[data-act]')){if(g.closest('#livemap')&&noClick)return;go(g.dataset.go);return}
+ const n=e.target.closest('[data-note]');if(n){$('#drawer').innerHTML='';go(noteLink(n.dataset.note));return}
+ const s=e.target.closest('[data-sel]');if(s){selTrip=+s.dataset.sel;const t=trip(selTrip);if(t){const[x,y]=truckPos(t);const ar=liveSize.h/liveSize.w;if(MV.w>300)MV.w=260;const pw=innerWidth>900?392:0;MV.x=x-MV.w*((liveSize.w-pw)/liveSize.w)/2;MV.y=y-MV.w*ar/2;MV.userMoved=true}render();loadTrail(selTrip).then(()=>view==='tracking'&&render());return}
+ const mk=e.target.closest('[data-open]');if(mk&&!noClick){if(view==='tracking'){selTrip=+mk.dataset.open;render();loadTrail(selTrip).then(render)}else go('trip-'+mk.dataset.open);return}
+ const f=e.target.closest('[data-trkf]');if(f){trkF=f.dataset.trkf;render();return}
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=+b.dataset.id;
+ if(a==='logout'){saveSes(null);location.hash='';location.reload()}
+ if(a==='closedrawer')$('#drawer').innerHTML='';
+ if(a==='zin')zoom(.7);if(a==='zout')zoom(1.4);if(a==='fit'){MV.userMoved=false;fitTo(activeTrips());render()}
+ if(a==='unsel'){selTrip=null;render()}
+ if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.text);toast('Link copied','Send it to the driver')}catch(x){prompt('Copy this link',b.dataset.text)}}
+ if(a==='openfile'){const w=window.open('','_blank');try{const u=await fileUrl(b.dataset.path);if(w)w.location=u;else location.href=u}catch(x){if(w)w.close();toast(x.message,'The file may still be uploading',true)}}
+ if(a==='approve'){b.disabled=true;await act(()=>rpc('approve_request',{p_request:id,p_bid_hours:4}),l=>`LD-${l} opened for bidding. Vendors on the lane were alerted.`)}
+ if(a==='reject'){const why=prompt('Reason for the client (optional)');if(why===null)return;await act(()=>rpc('reject_request',{p_request:id,p_reason:why||null}),'Request rejected. Client informed.')}
+ if(a==='award'){if(!confirm('Award this load? A trip is created and the other bidders are told it is closed.'))return;b.disabled=true;await act(()=>rpc('award_load',{p_load:+b.dataset.load,p_vendor:b.dataset.vendor}),t=>`Awarded. TRP-${t} created.`)}
+ if(a==='verify'){if(!confirm('Verify the POD and close this trip? The invoice and vendor payable are created.'))return;b.disabled=true;await act(()=>rpc('verify_pod',{p_trip:id}),r=>`Trip closed. ${r} sent to the client.`)}
+ if(a==='paid')await act(()=>rpc('mark_invoice_paid',{p_invoice:id}),'Invoice marked paid.');
+ if(a==='advance')await act(()=>rpc('advance_payable',{p_payable:id}),s=>s==='paid'?'Payment marked paid. Vendor informed.':'Payment approved.');
+ if(a==='checkin')await act(()=>rpc('task_checkin',{p_task:id}),'Checked in. Tick each item as you check it.');
+ if(a==='complete'){b.disabled=true;await act(()=>rpc('task_complete',{p_task:id}),'Signed off. Ops and the client are informed.')}
+ if(a==='saveuser'){const tr=b.closest('tr'),v=n=>tr.querySelector(`[name=${n}]`).value||null;await act(()=>rpc('admin_set_user',{p_user:b.dataset.id,p_role:v('role'),p_org:v('org'),p_name:null,p_phone:null,p_base_city:v('city')}),'User updated.')}
+});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.tick){t.disabled=true;await act(()=>rpc('task_tick',{p_task:+t.dataset.tick,p_index:+t.dataset.i,p_done:t.checked}))}
+ if(t.dataset.assign&&t.value)await act(()=>rpc('task_assign',{p_task:+t.dataset.assign,p_user:t.value}),'Task assigned. The professional is notified.')});
+document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const k=f.dataset.form,v=n=>f.elements[n]&&f.elements[n].value,id=+f.dataset.id,btn=f.querySelector('button');if(btn)btn.disabled=true;
+ try{
+ if(k==='request'){if(v('from')===v('to'))throw new Error('From and To must be different cities');const r=await act(()=>rpc('create_request',{p_from:v('from'),p_to:v('to'),p_material:v('mat'),p_weight:+v('wt'),p_vehicle:v('veh'),p_pickup:new Date(v('pick')).toISOString(),p_notes:v('notes')||null}),r=>`REQ-${r} sent. ChaseHorse will confirm shortly.`);if(r)go('c-ship')}
+ if(k==='bid')await act(()=>rpc('place_bid',{p_load:id,p_amount:+v('amt')}),'Bid saved. You can lower it until bidding closes.');
+ if(k==='assign')await act(()=>rpc('assign_vehicle',{p_trip:id,p_vehicle_no:v('v'),p_driver_name:v('n'),p_driver_phone:v('p')}),'Truck and driver saved. Share the tracking setup with the driver.');
+ if(k==='ewb')await act(()=>rpc('set_ewaybill',{p_trip:id,p_ewb_no:v('no'),p_valid_until:new Date(v('vu')).toISOString()}),'E-way bill saved.');
+ if(k==='doc'){const file=f.elements.f.files[0];if(!file)throw new Error('Choose a file first');if(file.size>10*1048576)throw new Error('File is larger than 10 MB');toast('Uploading '+file.name);await upload(`u/${SES.user.id}/${safeName(file.name)}`,file).then(p=>act(()=>rpc('add_document',{p_trip:id,p_kind:v('k'),p_path:p}),'Uploaded and attached to the trip.'))}
+ }catch(x){toast(x.message,'Nothing was changed',true)}
+ if(btn)btn.disabled=false});
+$('#bell').addEventListener('click',async()=>{if($('#drawer').innerHTML){$('#drawer').innerHTML='';return}drawDrawer();if(D.notes.some(n=>!n.read_at)){try{await rpc('mark_notifications_read');D.notes.forEach(n=>n.read_at=n.read_at||new Date().toISOString());navHTML()}catch(x){}}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('d='))return location.reload();view=h;render()});
+/* live map: drag and wheel */
+document.addEventListener('pointerdown',e=>{const m=e.target.closest('#livemap');if(!m)return;drag={x:e.clientX,y:e.clientY,mx:MV.x,my:MV.y,moved:false};m.setPointerCapture(e.pointerId)});
+document.addEventListener('pointermove',e=>{if(!drag)return;const m=$('#livemap');if(!m)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(!drag.moved)return;const s=MV.w/liveSize.w;MV.x=drag.mx-dx*s;MV.y=drag.my-dy*s;MV.userMoved=true;m.innerHTML=mapSVG(activeTrips(),{mode:'live',sel:selTrip})});
+document.addEventListener('pointerup',()=>{if(drag){noClick=drag.moved;setTimeout(()=>noClick=false,50)}drag=null});
+document.addEventListener('wheel',e=>{const m=e.target.closest('#livemap');if(!m)return;e.preventDefault();const r=m.getBoundingClientRect(),ar=liveSize.h/liveSize.w,px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height,mx=MV.x+px*MV.w,my=MV.y+py*MV.w*ar,nw=Math.min(760,Math.max(50,MV.w*(e.deltaY>0?1.15:.87)));MV.x=mx-px*nw;MV.y=my-py*nw*ar;MV.w=nw;MV.userMoved=true;m.innerHTML=mapSVG(activeTrips(),{mode:'live',sel:selTrip})},{passive:false});
+addEventListener('resize',()=>{if(view==='tracking')render()});
+
+/* ---------------- sign in ---------------- */
+function loginView(msg){document.body.innerHTML=`<div class="login"><div class="lcard"><div class="brand" style="padding:0 0 18px"><div class="logo">CH</div><div><b>ChaseHorse</b><small>GELP Transport</small></div></div><h1>Sign in</h1><p class="sm" style="margin:4px 0 20px">Ops, clients, vendors and CH Deploy use the same sign-in. You see only your own shipments.</p>
+ <form id="lf"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required><label for="pw" style="margin-top:14px">Password</label><input id="pw" type="password" autocomplete="current-password" required><button class="btn lg" style="margin-top:20px">Sign in</button><p id="lerr" class="sm" style="color:var(--warn);min-height:20px;margin:12px 0 0">${esc(msg||'')}</p></form>
+ <p class="sm" style="margin:8px 0 0">Sample environment for testing. Data here is not live business data.</p></div></div>`;
+ $('#lf').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('#lerr').textContent='';try{keepSes(await authCall('token?grant_type=password',{email:$('#em').value.trim(),password:$('#pw').value}));location.reload()}catch(x){$('#lerr').textContent=x.message==='Invalid login credentials'?'Email or password is wrong.':x.message;b.disabled=false}})}
+
+/* ---------------- driver web link (no login) ---------------- */
+function driverPage(token){document.body.innerHTML=`<div class="login"><div class="lcard" id="dv"><p class="sm">Loading your trip…</p></div></div>`;
+ let watch=null,last=0,sent=0,lastMsg='',wake=null,T=null;
+ const draw=()=>{const el=$('#dv');if(!T){el.innerHTML=`<div class="brand" style="padding:0 0 14px"><div class="logo">CH</div><div><b>ChaseHorse</b><small>Driver link</small></div></div><h1>No active trip</h1><p class="sm">This link has no trip right now. Ask your transporter for a new link.</p>`;return}
+  const tracking=watch!==null;
+  el.innerHTML=`<div class="brand" style="padding:0 0 14px"><div class="logo">CH</div><div><b>ChaseHorse</b><small>Driver link</small></div></div>
+  <h1>${esc(T.from)} → ${esc(T.to)}</h1><p class="sm" style="margin:4px 0 16px">${esc(T.trip)}, ${esc(T.vehicle||'')}, ${esc(T.driver||'')}</p>
+  <div class="bar ok" style="height:8px"><i style="width:${Math.round(Math.min(1,T.progress_km/(T.distance_km||1))*100)}%"></i></div><p class="sm num">${Math.round(T.progress_km)} of ${Math.round(T.distance_km)} km</p>
+  ${T.status==='scheduled'&&!T.loading_signed_off?'<div class="vp-next">Waiting for CH Deploy to sign off loading. Start sharing now; the trip starts after sign-off.</div>':''}
+  ${T.status!=='arrived'?`<button class="btn lg ${tracking?'s':''}" id="trk" style="margin-top:16px">${tracking?'Stop sharing location':'Start sharing location'}</button>
+  <p class="sm" style="margin:10px 0 0">${tracking?`<span class="live"></span> Sharing. ${sent} positions sent. Keep this page open with the screen on.`:'Allow location when the phone asks.'}${lastMsg?'<br>'+esc(lastMsg):''}</p>`:''}
+  ${T.status==='arrived'?(T.pod_uploaded?'<div class="vp-next" style="margin-top:16px">POD received. Thank you.</div>':`<div class="vp-next" style="margin-top:16px">You have reached. Take a clear photo of the signed POD.</div><label class="btn lg" style="margin-top:12px;display:grid;place-items:center">Take POD photo<input type="file" id="pod" accept="image/*" capture="environment" hidden></label>`):''}
+  <p class="sm" style="margin-top:18px">For tracking with the phone locked, ask your transporter to set up the Traccar Client app.</p>`;
+  const b=$('#trk');if(b)b.onclick=toggle;const p=$('#pod');if(p)p.onchange=async()=>{const f=p.files[0];if(!f)return;lastMsg='Uploading…';draw();try{const path=await upload(`drv/${token}/${safeName(f.name||'pod.jpg')}`,f,true);await rpc('driver_add_pod',{p_token:token,p_path:path},true);await load()}catch(x){lastMsg=x.message;draw()}}};
+ async function load(){try{T=await rpc('driver_trip',{p_token:token},true)}catch(e){T=null}draw()}
+ async function send(pos){const now=Date.now();if(now-last<25000)return;last=now;try{const r=await rpc('driver_ping',{p_token:token,p_lat:pos.coords.latitude,p_lon:pos.coords.longitude,p_speed_kmh:pos.coords.speed!=null?Math.round(pos.coords.speed*3.6):null,p_acc:Math.round(pos.coords.accuracy)},true);sent++;lastMsg=r.startsWith('stored')?'Last sent '+tm(new Date()):r;if(/arrived|started/.test(r)||T.status==='scheduled')await load();else draw()}catch(e){lastMsg='Could not send: '+e.message;draw()}}
+ async function toggle(){if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;if(wake)wake.release().catch(()=>{});draw();return}
+  if(!navigator.geolocation){lastMsg='This phone browser cannot share location.';draw();return}
+  watch=navigator.geolocation.watchPosition(send,err=>{lastMsg=err.code===1?'Location permission was denied. Allow it in browser settings.':'Waiting for GPS…';draw()},{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}draw()}
+ load()}
+
+/* ---------------- start ---------------- */
+(async()=>{const h=location.hash.slice(1);
+ if(h.startsWith('d='))return driverPage(h.slice(2));
+ if(!SES)return loginView();
+ try{await fresh();if(!SES)return loginView();const me=await q('profiles?select=*&id=eq.'+SES.user.id);if(!me.length)throw new Error('Profile missing');D.me=me[0]}catch(e){saveSes(null);return loginView('Please sign in again.')}
+ view=h;await loadAll();render();realtime();setInterval(refresh,30000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+})();
+
+</script>
+</body>
+</html>
