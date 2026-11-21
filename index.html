@@ -260,7 +260,7 @@ const safeName=n=>Date.now()+'-'+String(n||'file').replace(/[^\w.\-]+/g,'_').sli
 
 /* ---------------- data ---------------- */
 const TRIP_COLS='*';
-let D={me:null,trips:[],requests:[],loads:[],bids:[],ewb:[],tasks:[],docs:[],invoices:[],payables:[],orgs:[],profiles:[],notes:[],events:[],invites:[],cities:[]};
+let D={me:null,trips:[],requests:[],loads:[],bids:[],ewb:[],tasks:[],docs:[],invoices:[],payables:[],orgs:[],profiles:[],notes:[],events:[],invites:[],cities:[],quotes:[],terms:[],settings:[]};
 const staff=()=>D.me&&['admin','ops'].includes(D.me.role);
 const ROLE=()=>D.me?D.me.role:'';
 async function loadAll(){
@@ -270,12 +270,14 @@ async function loadAll(){
     tasks:q('tasks?select=*&order=created_at.desc'),
     docs:q('documents?select=*&order=created_at.desc'),
     notes:q('notifications?select=*&order=created_at.desc&limit=60'),
-    orgs:q('organizations?select=id,kind,name,contact_name,phone,email,lanes,vehicle_types,fleet_size,rating,on_time_pct,active&order=name'),
+    orgs:q('organizations?select=id,kind,name,contact_name,phone,email,gstin,address,lanes,vehicle_types,fleet_size,rating,on_time_pct,active,services,materials,city&order=name'),
+    terms:q('terms_docs?select=*'),settings:q('settings?select=*'),
     events:q('trip_events?select=*&order=created_at.desc&limit=400'),
     ewb:q('v_ewaybills?select=*')};
   if(S||r==='client')Object.assign(jobs,{requests:q('requests?select=*&order=created_at.desc'),invoices:q('invoices?select=*&order=created_at.desc')});
-  if(S||r==='client'||r==='vendor')jobs.loads=q('loads?select=id,ref,request_id,client_id,from_city,to_city,material,weight_t,vehicle_type,pickup_at,status,closes_at,awarded_vendor_id,created_at&order=created_at.desc');
-  if(S||r==='vendor')Object.assign(jobs,{bids:q('v_bids?select=*&order=amount'),payables:q('payables?select=*&order=created_at.desc')});
+  if(S||r==='client'||r==='vendor')jobs.loads=q('loads?select=id,ref,request_id,client_id,load_type,from_city,to_city,material,weight_t,vehicle_type,pickup_at,quantity,unit,details,status,closes_at,awarded_vendor_id,created_at&order=created_at.desc');
+  if(S||r==='client')jobs.quotes=q('v_quotes?select=*&order=load_id,quote_no');
+  if(S||r==='vendor')Object.assign(jobs,{bids:q('bids?select=*&order=amount'),payables:q('payables?select=*&order=created_at.desc')});
   if(r==='vendor')jobs.invites=q('load_invites?select=*');
   if(S)jobs.profiles=q('profiles?select=*&order=created_at');
   const keys=Object.keys(jobs),res=await Promise.allSettled(Object.values(jobs));
@@ -382,7 +384,7 @@ const hasPod=id=>D.docs.some(d=>d.trip_id===id&&d.kind==='pod');
 const podQueue=()=>D.trips.filter(t=>t.status==='arrived'&&hasPod(t.id));
 const openLoadsForMe=()=>D.loads.filter(l=>l.status==='bidding');
 const myBid=lid=>D.bids.find(b=>b.load_id===lid);
-const reqPill=s=>pill({pending:['Waiting for approval','p-ac'],approved:['Approved',''],rejected:['Not accepted','p-bad']}[s]||[s,'']);
+const reqPill=s=>pill({pending:['Waiting for ChaseHorse','p-ac'],approved:['Shared with vendors',''],rejected:['Not accepted','p-bad'],confirmed:['Confirmed','p-ok']}[s]||[s,'']);
 
 /* ---------------- trip detail ---------------- */
 function tripDetail(id){const t=trip(id);if(!t)return empty('Trip not found, or you do not have access to it.');
@@ -394,9 +396,11 @@ function tripDetail(id){const t=trip(id);if(!t)return empty('Trip not found, or 
  if((r==='vendor'||S)&&t.driver_token&&['scheduled','in_transit','arrived'].includes(t.status))actions+=driverSetup(t);
  if(S&&t.status!=='delivered'&&t.status!=='cancelled')actions+=`<div class="card"><div class="ch"><h2>E-way bill</h2><span>${e?'Update after extending on the EWB portal':'Record after generating on the EWB portal'}</span></div><form data-form="ewb" data-id="${t.id}" class="form"><div><label>EWB number</label><input name="no" required inputmode="numeric" value="${esc(e?e.ewb_no:'')}"></div><div><label>Valid until</label><input name="vu" type="datetime-local" required value="${e?localInput(new Date(e.valid_until)):''}"></div><div style="align-self:end"><button class="btn s lg">Save e-way bill</button></div></form></div>`;
  if(S&&t.status==='arrived')actions+=`<div class="card"><div class="ch"><h2>Close trip</h2></div>${pod?`<div class="row"><button class="btn ok" data-act="verify" data-id="${t.id}">Verify POD and close trip</button><span class="sm">Creates the client invoice and the vendor payable</span></div>`:'<p class="sm" style="margin:0">Waiting for the driver or CH Deploy to upload the POD.</p>'}</div>`;
+ if((S||r==='vendor')&&!['delivered','cancelled'].includes(t.status))actions+=`<div class="card"><div class="ch"><h2>Post an update</h2><span>Shown on the timeline; the client is told</span></div><form data-form="update" data-id="${t.id}" class="row"><input name="u" required minlength="3" maxlength="300" placeholder="${t.trip_type==='material'?'Material packed, dispatch at 6 pm':'Reached loading point, loading started'}" style="flex:1"><button class="btn s">Post update</button></form></div>`;
+ if(S&&['scheduled','in_transit'].includes(t.status))actions+=`<div class="card"><div class="ch"><h2>Mark as reached</h2><span>Use when GPS is lost near the destination</span></div><div class="row"><button class="btn s" data-act="markarrived" data-id="${t.id}">Mark as reached</button><span class="sm">You will be asked for a reason; it is recorded on the timeline</span></div></div>`;
  const canUpload=S||r==='vendor'||(r==='field');
  return `<a href="#${back}" class="sm" style="text-decoration:none;color:var(--tintink)">Back</a>
- ${head(`${esc(t.from_name)} → ${esc(t.to_name)}`,`${t.ref}, ${esc(t.client_name)}, ${esc(t.material||'')}${t.weight_t?', '+t.weight_t+' t':''}`,pill([sl,sc]))}
+ ${head(`${esc(t.from_name)} → ${esc(t.to_name)}`,`${t.ref}, ${t.trip_type==='material'?'Raw material':'Freight'}, ${esc(t.client_name)}, ${esc(t.material||'')}${t.weight_t?', '+t.weight_t+' t':''}`,pill([sl,sc])+`<button class="btn s" data-act="doc-trip" data-id="${t.id}">Download shipment report</button>`)}
  <div class="kpis">${kpi('Covered',pct(t)+'%',Math.round(t.progress_km)+' / '+Math.round(t.distance_km)+' km')}${kpi(t.status==='in_transit'?'Arrives around':'Planned arrival',t.status==='in_transit'?fmtT(t.eta):fmtT(t.planned_arrival),'promised '+fmtT(t.planned_arrival))}${kpi('Last GPS',t.last_ping_at?ago(t.last_ping_at):'—',t.last_source?'via '+(t.last_source==='web'?'driver web link':'CH tracker app'):'waiting for first position')}${price}</div>
  <div class="grid2"><div><div class="card"><div class="fig sm">${mapSVG([t],{mode:'focus',sel:t.id,cw:640})}</div></div>${actions}
  <div class="card"><div class="ch"><h2>Documents</h2><span>Private to this trip</span></div>${docs.length?`<div class="list">${docs.map(d=>`<div class="item"><span class="t">${tcell(d.created_at)}</span><div><b style="font-weight:600">${d.kind.toUpperCase()}</b> ${d.verified?pill(['Verified','p-ok']):''}<div class="sm">${esc(d.storage_path.split('/').pop())}</div></div><button class="btn s" data-act="openfile" data-path="${esc(d.storage_path)}">Open</button></div>`).join('')}</div>`:empty('No documents yet.')}
@@ -452,7 +456,7 @@ V.tracking=trackingView;
 /* client */
 V['c-home']=()=>{const T=D.trips,act=T.filter(t=>t.status==='in_transit');return head('Dashboard',esc(oname(D.me.org_id)),`<button class="btn" data-go="c-new">New requirement</button>`)+`<div class="kpis">${kpi('On the way',act.length,act.filter(t=>t.live_status==='on_time').length+' on time')}${kpi('Open requests',D.requests.filter(r=>r.status==='pending').length)}${kpi('Delivered',T.filter(t=>t.status==='delivered').length)}${kpi('Invoices due',D.invoices.filter(i=>i.status!=='paid').length,inr(D.invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+ +i.amount,0)))}</div>
  <div class="grid2"><div><div class="card"><div class="ch"><h2>Shipments</h2></div>${tripTable(T.slice(0,10))}</div><div class="card"><div class="ch"><h2>Your requests</h2></div>${reqList()}</div></div><div><div class="card"><div class="ch"><h2>Where your trucks are</h2></div><div class="fig">${mapSVG(activeTrips(),{})}</div></div><div class="card"><div class="ch"><h2>Updates</h2></div>${actHTML(D.events,8)}</div></div></div>`};
-const reqList=()=>D.requests.length?`<div class="list">${D.requests.slice(0,10).map(r=>`<div class="item"><span class="t">${tcell(r.created_at)}</span><div><b>${r.ref}</b> ${city(r.from_city)} → ${city(r.to_city)}<div class="sm">${esc(r.material)}, ${r.weight_t} t, pickup ${fmtT(r.pickup_at)}</div></div>${reqPill(r.status)}</div>`).join('')}</div>`:empty('No requests yet.');
+const reqList=()=>D.requests.length?`<div class="list">${D.requests.slice(0,10).map(r=>`<div class="item" data-go="c-reqs" style="cursor:pointer"><span class="t">${tcell(r.created_at)}</span><div><b>${r.ref}</b> ${TYPE_NAME[r.req_type]||''}<div class="sm">${reqTitle(r)}</div></div>${reqPill(r.status)}</div>`).join('')}</div>`:empty('No requirements yet.');
 V['c-new']=()=>head('New requirement','ChaseHorse approves it, finds the transporter and keeps you updated.')+`<div class="card" style="max-width:860px"><form data-form="request" class="form">
  <div><label>From</label><select name="from" required>${CITIES.map(c=>`<option value="${c}">${city(c)}</option>`).join('')}</select></div>
  <div><label>To</label><select name="to" required>${CITIES.map(c=>`<option value="${c}" ${c==='blr'?'selected':''}>${city(c)}</option>`).join('')}</select></div>
@@ -477,6 +481,229 @@ V['f-tasks']=()=>{const T=D.tasks;return head('My tasks','Check in at the site, 
  ${t&&k.status!=='scheduled'?`<form data-form="doc" data-id="${t.id}" class="row" style="margin-top:12px"><select name="k" class="sm" aria-label="Document type"><option value="photo">Photo</option><option value="pod">POD</option><option value="lr">LR copy</option><option value="other">Other</option></select><input type="file" name="f" accept="image/*,application/pdf" capture="environment" required style="width:auto;flex:1"><button class="btn s">Upload</button></form>`:''}</div>`}).join(''):empty('No tasks assigned to you.'))};
 V.wait=()=>head('Account waiting for access','A ChaseHorse admin will give your login a role. Then sign in again.',`<button class="btn s" data-act="logout">Sign out</button>`);
 
+/* ================= v2: two requirement types, quotes, documents, users, reports ================= */
+const TYPE_NAME={freight:'Freight',material:'Raw material'};
+const UNITS=['MT','kg','bags (25 kg)','bags (50 kg)','litres','drums','nos'];
+const PAY_TERMS=['Advance','On delivery','15 days','30 days','45 days','60 days'];
+const DETAIL_LABEL={packing:'Packing',material_value:'Material value (₹)',trucks:'Number of trucks',loading_contact:'Loading contact',unloading_contact:'Unloading contact',contact_person:'Contact person',grade:'Grade / specification',brand:'Preferred brand',payment_terms:'Payment terms',test_certificate:'Test certificate needed',target_price:'Target price per unit (₹)',delivery_address:'Delivery address',pickup_address:'Pickup address'};
+let typeF='freight',repTab='sust',newType=null,lastReq=null,editOrg=null;
+const termsVer=()=>((D.settings||[]).find(s=>s.key==='terms_version')||{}).value||'v1';
+const termsDoc=kind=>(D.terms||[]).find(t=>t.kind===kind&&t.version===termsVer());
+const loadOf=reqId=>D.loads.find(l=>l.request_id===reqId);
+const quotesFor=loadId=>(D.quotes||[]).filter(qq=>qq.load_id===loadId);
+const tripOfLoad=loadId=>D.trips.find(t=>t.load_id===loadId);
+const reqTitle=r=>r.req_type==='material'?`${esc(r.material)}, ${r.quantity} ${esc(r.unit||'')} to ${city(r.to_city)}`:`${city(r.from_city)} → ${city(r.to_city)}, ${esc(r.material)}`;
+const detailRows=d=>Object.entries(d||{}).filter(([k,v])=>v!==''&&v!=null&&v!==false).map(([k,v])=>`<dt>${esc(DETAIL_LABEL[k]||k)}</dt><dd>${v===true?'Yes':esc(v)}</dd>`).join('');
+const typeChips=(counts)=>`<div class="chips" style="margin-bottom:16px">${['freight','material'].map(k=>`<button class="chip ${typeF===k?'on':''}" data-typef="${k}">${TYPE_NAME[k]} <span>${counts?counts[k]:''}</span></button>`).join('')}</div>`;
+const myServices=()=>(org(D.me.org_id)||{}).services||['freight'];
+
+/* ---------- navigation ---------- */
+NAV.staff=[['overview','Overview'],['requests','Requests',()=>D.requests.filter(r=>r.status==='pending').length],['procure','Procurement',()=>D.loads.filter(l=>l.status==='bidding').length],['trips','Shipments'],['tracking','Live tracking'],['docs','PODs',()=>podQueue().length],['ewb','E-way bills',()=>D.ewb.filter(e=>e.needs_extension).length],['deploy','CH Deploy'],['billing','Billing'],['reports','Reports'],['partners','Vendors & clients'],['users','Users',()=>D.profiles.filter(p=>p.role==='pending').length]];
+NAV.client=[['c-home','Dashboard'],['c-new','New requirement'],['c-reqs','My requirements',()=>D.requests.filter(r=>r.status==='approved'&&quotesFor((loadOf(r.id)||{}).id).length).length],['c-ship','Shipments'],['c-bills','PODs & invoices'],['c-reports','Reports']];
+NAV.vendor=[['v-loads','Open enquiries',()=>openLoadsForMe().filter(l=>!myBid(l.id)).length],['v-trips','My shipments',()=>D.trips.filter(t=>t.status==='awaiting_vehicle').length],['v-pay','Payments']];
+Object.assign(IK,{reports:'chart','c-reqs':'list','c-reports':'chart'});
+if(!ICO.chart)ICO.chart='<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
+if(!ICO.list)ICO.list='<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>';
+
+/* ---------- documents (open as a page; Download PDF = browser print) ---------- */
+function openDoc(title,ref,body){const w=window.open('','_blank');if(!w){toast('Allow pop-ups to download','The browser blocked the document window',true);return}
+ const now=new Date().toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(ref)} ${esc(title)}</title><style>
+ @page{size:A4;margin:16mm}body{font:13px/1.5 Inter,Arial,sans-serif;color:#15181e;max-width:760px;margin:24px auto;padding:0 16px}
+ .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #15181e;padding-bottom:12px;margin-bottom:18px}
+ .lg{display:flex;gap:10px;align-items:center}.lg b{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:#15181e;color:#fff;font-size:14px}
+ h1{font-size:20px;margin:0}h2{font-size:14px;margin:22px 0 8px;border-bottom:1px solid #dde1e7;padding-bottom:4px}
+ table{width:100%;border-collapse:collapse;margin:6px 0}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #eceef2;vertical-align:top}th{background:#f3f5f8;font-weight:600}
+ dl{display:grid;grid-template-columns:200px 1fr;gap:6px 14px;margin:0}dt{color:#5a6270}dd{margin:0}
+ .terms{white-space:pre-wrap;font-size:11.5px;color:#333;background:#fafafa;border:1px solid #eceef2;padding:10px;border-radius:6px}
+ .muted{color:#5a6270;font-size:11.5px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}.sign div{border-top:1px solid #999;padding-top:6px}
+ .bar{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:8px;text-align:right}.bar button{font:600 13px Inter,Arial;padding:8px 14px;border-radius:8px;border:1px solid #15181e;background:#15181e;color:#fff;cursor:pointer}
+ @media print{.bar{display:none}body{margin:0}}</style></head><body>
+ <div class="bar"><button onclick="window.print()">Download PDF</button></div>
+ <div class="top"><div class="lg"><b>CH</b><div><div style="font-weight:700">ChaseHorse</div><div class="muted">GELP Transport and Procurement</div></div></div><div style="text-align:right"><h1>${esc(title)}</h1><div class="muted">${esc(ref)} · generated ${now}</div></div></div>
+ ${body}
+ <p class="muted" style="margin-top:30px">Generated from the ChaseHorse TMS sample environment. Sample data, not a live business document.</p></body></html>`);
+ w.document.close()}
+const fmtD=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+function reqDocBody(r){const l=loadOf(r.id),qs=l?quotesFor(l.id):[],acc=qs.find(x=>x.accepted),t=l&&tripOfLoad(l.id),tk=termsDoc(r.req_type==='material'?'client_material':'client_freight')||{};
+ let h=`<h2>Requirement</h2><dl><dt>Reference</dt><dd>${r.ref}</dd><dt>Type</dt><dd>${TYPE_NAME[r.req_type]}</dd><dt>Client</dt><dd>${esc(oname(r.client_id))}</dd><dt>Status</dt><dd>${esc({pending:'Submitted, awaiting ChaseHorse acceptance',approved:'Accepted and shared with vendors',rejected:'Not accepted',confirmed:'Confirmed'}[r.status]||r.status)}</dd><dt>Submitted</dt><dd>${fmtD(r.created_at)}</dd>`;
+ if(r.req_type==='freight')h+=`<dt>Pickup city</dt><dd>${city(r.from_city)}</dd><dt>Delivery city</dt><dd>${city(r.to_city)}</dd><dt>Material</dt><dd>${esc(r.material)}</dd><dt>Weight</dt><dd>${r.weight_t} t</dd><dt>Truck type</dt><dd>${esc(r.vehicle_type||'')}</dd><dt>Pickup date</dt><dd>${fmtD(r.pickup_at)}</dd>`;
+ else h+=`<dt>Material</dt><dd>${esc(r.material)}</dd><dt>Quantity</dt><dd>${r.quantity} ${esc(r.unit||'')}</dd><dt>Delivery city</dt><dd>${city(r.to_city)}</dd><dt>Required by</dt><dd>${fmtD(r.pickup_at)}</dd>${r.from_city?`<dt>Preferred supply city</dt><dd>${city(r.from_city)}</dd>`:''}`;
+ h+=`<dt>CH Deploy supervision</dt><dd>${r.deploy_needed?'Requested':'Not requested'}</dd>${detailRows(r.details)}${r.notes?`<dt>Notes</dt><dd>${esc(r.notes)}</dd>`:''}</dl>`;
+ if(qs.length)h+=`<h2>Quotes received</h2><table><tr><th>Quote</th><th>Price (incl. service fee)</th>${r.req_type==='material'?'<th>Per unit</th><th>Dispatch from</th>':''}<th>${r.req_type==='material'?'Delivery days':'Transit days'}</th><th>Status</th></tr>${qs.map(x=>`<tr><td>${x.vendor_name?esc(x.vendor_name):'Quote '+x.quote_no}</td><td>${inr(x.client_price)}</td>${r.req_type==='material'?`<td>₹${x.client_unit_price}</td><td>${esc(x.dispatch_name||'')}</td>`:''}<td>${x.days??'—'}</td><td>${x.accepted?'<b>Accepted</b>':''}</td></tr>`).join('')}</table>`;
+ if(acc)h+=`<h2>Order confirmation</h2><dl><dt>Accepted quote</dt><dd>${esc(acc.vendor_name||'')} at <b>${inr(acc.client_price)}</b>${acc.client_unit_price?` (₹${acc.client_unit_price} per ${esc(r.unit||'unit')})`:''}</dd>${acc.dispatch_name?`<dt>Dispatch from</dt><dd>${esc(acc.dispatch_name)}</dd>`:''}${acc.days!=null?`<dt>${r.req_type==='material'?'Delivery':'Transit'} time</dt><dd>${acc.days} days</dd>`:''}${acc.notes?`<dt>Vendor notes</dt><dd>${esc(acc.notes)}</dd>`:''}${t?`<dt>Shipment</dt><dd>${t.ref}${t.vehicle_no?', truck '+esc(t.vehicle_no):''}</dd><dt>Planned arrival</dt><dd>${fmtD(t.planned_arrival)}</dd>`:''}</dl>`;
+ if(t){const ev=D.events.filter(e=>e.trip_id===t.id).slice().reverse();if(ev.length)h+=`<h2>Shipment timeline</h2><table>${ev.map(e=>`<tr><td style="width:150px">${fmtD(e.created_at)}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>`}
+ h+=`<h2>Terms accepted</h2><p class="muted">Accepted ${r.terms_accepted_at?fmtD(r.terms_accepted_at):'—'}, version ${esc(r.terms_version||'—')}</p><div class="terms">${esc(tk.body||'')}</div>`;
+ if(acc)h+=`<div class="sign"><div>For the client</div><div>For ChaseHorse</div></div>`;
+ return h}
+function tripDocBody(t){const e=D.ewb.find(x=>x.trip_id===t.id),docs=D.docs.filter(d=>d.trip_id===t.id),ev=D.events.filter(x=>x.trip_id===t.id).slice().reverse();
+ return `<h2>Shipment</h2><dl><dt>Reference</dt><dd>${t.ref}</dd><dt>Type</dt><dd>${TYPE_NAME[t.trip_type]||'Freight'}</dd><dt>Client</dt><dd>${esc(t.client_name)}</dd><dt>Vendor</dt><dd>${esc(t.vendor_name)}</dd><dt>Route</dt><dd>${esc(t.from_name)} → ${esc(t.to_name)}, ${Math.round(t.distance_km)} km</dd><dt>Material</dt><dd>${esc(t.material||'')}${t.weight_t?', '+t.weight_t+' t':''}</dd><dt>Truck</dt><dd>${esc(t.vehicle_no||'—')}</dd><dt>Driver</dt><dd>${esc(t.driver_name||'—')} ${esc(t.driver_phone||'')}</dd><dt>Status</dt><dd>${tstatus(t)[0]}</dd><dt>Pickup</dt><dd>${fmtD(t.pickup_at)}</dd><dt>Planned arrival</dt><dd>${fmtD(t.planned_arrival)}</dd>${t.started_at?`<dt>Started</dt><dd>${fmtD(t.started_at)}</dd>`:''}${t.arrived_at?`<dt>Reached</dt><dd>${fmtD(t.arrived_at)}</dd>`:''}${t.delivered_at?`<dt>Closed</dt><dd>${fmtD(t.delivered_at)}</dd>`:''}<dt>E-way bill</dt><dd>${e?esc(e.ewb_no)+', valid till '+fmtD(e.valid_until):'—'}</dd>${t.freight_amount!=null?`<dt>Price</dt><dd>${inr(t.freight_amount)}</dd>`:''}</dl>
+ <h2>Documents</h2>${docs.length?`<table><tr><th>Type</th><th>File</th><th>Uploaded</th><th>Verified</th></tr>${docs.map(d=>`<tr><td>${d.kind.toUpperCase()}</td><td>${esc(d.storage_path.split('/').pop())}</td><td>${fmtD(d.created_at)}</td><td>${d.verified?'Yes':''}</td></tr>`).join('')}</table>`:'<p class="muted">None yet.</p>'}
+ <h2>Timeline</h2><table>${ev.map(x=>`<tr><td style="width:150px">${fmtD(x.created_at)}</td><td>${esc(x.text)}</td></tr>`).join('')}</table>`}
+
+/* ---------- client: two requirement forms ---------- */
+const cityOpts=(sel,blank)=>(blank?`<option value="">${blank}</option>`:'')+CITIES.map(c=>`<option value="${c}" ${c===sel?'selected':''}>${city(c)}</option>`).join('');
+function termsBlock(kind){const t=termsDoc(kind)||{title:'Terms',body:''};return `<div style="grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--panel)">
+ <details><summary style="cursor:pointer;font-weight:600">${esc(t.title)} — read</summary><div style="white-space:pre-wrap;font-size:13px;margin-top:10px;max-height:260px;overflow:auto">${esc(t.body)}</div></details>
+ <label style="display:flex;gap:10px;align-items:center;margin-top:12px;color:var(--ink);font-size:15px"><input type="checkbox" name="terms" required style="width:20px;height:20px;min-height:20px">I have read and accept the terms (${esc(termsVer())})</label></div>`}
+V['c-new']=()=>{
+ if(lastReq){const r=D.requests.find(x=>x.id===lastReq);if(r)return head('Requirement submitted',`${r.ref} is with ChaseHorse. You’ll be told as soon as it’s accepted and shared with vendors.`)+`<div class="card" style="max-width:760px"><dl>${'<dt>Type</dt><dd>'+TYPE_NAME[r.req_type]+'</dd><dt>Summary</dt><dd>'+reqTitle(r)+'</dd><dt>Terms</dt><dd>Accepted ('+esc(r.terms_version)+')</dd>'}</dl><div class="row" style="margin-top:16px"><button class="btn" data-act="doc-req" data-id="${r.id}">Download requirement (PDF)</button><button class="btn s" data-go="c-reqs">Go to my requirements</button><button class="btn s" data-act="newreq">Raise another</button></div></div>`}
+ if(!newType)return head('New requirement','Choose what you need. ChaseHorse reviews it, shares it with matching vendors, and you choose from their quotes.')+`<div class="grid2" style="max-width:980px">
+ <button class="card" data-newtype="freight" style="text-align:left;cursor:pointer;font:inherit"><h2 style="margin:0 0 6px">Freight</h2><p class="sm" style="margin:0">A truck to move your material from one city to another. Transporters quote; you pick one; track it live.</p></button>
+ <button class="card" data-newtype="material" style="text-align:left;cursor:pointer;font:inherit"><h2 style="margin:0 0 6px">Raw material</h2><p class="sm" style="margin:0">Buy material delivered to your site. Suppliers quote a delivered price; you pick one; track the dispatch.</p></button></div>`;
+ const common=`<div><label>Contact person and phone</label><input name="contact_person" placeholder="Ravi, 98765 43210"></div>
+ <div style="grid-column:1/-1"><label>Notes for ChaseHorse (optional)</label><textarea name="notes" rows="2"></textarea></div>
+ <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" name="deploy" ${newType==='freight'?'checked':''} style="width:20px;height:20px;min-height:20px">CH Deploy supervision at loading</label>`;
+ if(newType==='freight')return head('New freight requirement','Common details first, then the shipment.',`<button class="btn s" data-act="newreq">Change type</button>`)+`<div class="card" style="max-width:900px"><form data-form="req-freight" class="form">
+ <div><label>Pickup city</label><select name="from" required>${cityOpts('chn')}</select></div><div><label>Delivery city</label><select name="to" required>${cityOpts('blr')}</select></div>
+ <div><label>Pickup address</label><input name="pickup_address" placeholder="Plant / warehouse address"></div><div><label>Delivery address</label><input name="delivery_address" placeholder="Site / warehouse address"></div>
+ <div><label>Material</label><input name="mat" required placeholder="Emulsion paint, 400 drums"></div><div><label>Packing</label><input name="packing" placeholder="200 L drums on pallets"></div>
+ <div><label>Weight (tonnes)</label><input name="wt" type="number" min="0.5" step="0.5" required value="9"></div><div><label>Truck type</label><select name="veh">${VEHICLES.map(v=>`<option>${v}</option>`).join('')}</select></div>
+ <div><label>Number of trucks</label><input name="trucks" type="number" min="1" max="20" value="1"></div><div><label>Material value (₹, for e-way bill)</label><input name="material_value" type="number" min="0" step="1000"></div>
+ <div><label>Pickup date and time</label><input name="when" type="datetime-local" required value="${localInput(new Date(Date.now()+20*3600000))}"></div><div><label>Loading contact</label><input name="loading_contact" placeholder="Name, phone"></div>
+ <div><label>Unloading contact</label><input name="unloading_contact" placeholder="Name, phone"></div>${common}
+ ${termsBlock('client_freight')}<div><button class="btn lg">Accept terms and submit</button></div></form></div>`;
+ return head('New raw material requirement','Common details first, then the material.',`<button class="btn s" data-act="newreq">Change type</button>`)+`<div class="card" style="max-width:900px"><form data-form="req-material" class="form">
+ <div><label>Material</label><input name="mat" required placeholder="Titanium dioxide"></div><div><label>Grade / specification</label><input name="grade" placeholder="Rutile, R-902 or equivalent"></div>
+ <div><label>Quantity</label><input name="qty" type="number" min="0.01" step="0.01" required value="10"></div><div><label>Unit</label><select name="unit">${UNITS.map(u=>`<option>${u}</option>`).join('')}</select></div>
+ <div><label>Approx. weight (tonnes, optional)</label><input name="wt" type="number" min="0" step="0.1"></div><div><label>Preferred brand (optional)</label><input name="brand" placeholder="Any"></div>
+ <div><label>Delivery city</label><select name="to" required>${cityOpts('chn')}</select></div><div><label>Delivery address</label><input name="delivery_address" placeholder="Site / plant address"></div>
+ <div><label>Required by</label><input name="when" type="datetime-local" required value="${localInput(new Date(Date.now()+5*86400000))}"></div><div><label>Preferred supply city (optional)</label><select name="from">${cityOpts('','Any')}</select></div>
+ <div><label>Packing</label><input name="packing" placeholder="25 kg HDPE bags"></div><div><label>Payment terms</label><select name="payment_terms">${PAY_TERMS.map(p=>`<option ${p==='30 days'?'selected':''}>${p}</option>`).join('')}</select></div>
+ <div><label>Target price per unit (₹, optional)</label><input name="target_price" type="number" min="0" step="0.01"></div>
+ <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" name="test_certificate" checked style="width:20px;height:20px;min-height:20px">Test certificate needed</label>${common}
+ ${termsBlock('client_material')}<div><button class="btn lg">Accept terms and submit</button></div></form></div>`};
+
+/* ---------- client: requirements, quotes and acceptance ---------- */
+function stepper(r){const l=loadOf(r.id),qs=l?quotesFor(l.id):[],t=l&&tripOfLoad(l.id);
+ const steps=[['Submitted',true],['Accepted and shared',['approved','confirmed'].includes(r.status)],[`Quotes${qs.length?' ('+qs.length+')':''}`,qs.length>0],['Confirmed',r.status==='confirmed'],['Shipment',!!t]];
+ if(r.status==='rejected')return pill(['Not accepted','p-bad']);
+ return `<div class="row" style="gap:6px;flex-wrap:wrap">${steps.map(([s,d])=>`<span class="pill ${d?'p-ok':''}">${d?'✓ ':''}${s}</span>`).join('')}</div>`}
+function quoteTable(r,l,canAccept){const qs=quotesFor(l.id);if(!qs.length)return `<p class="sm" style="margin:8px 0 0">${l.status==='bidding'?'Waiting for quotes. You’ll be told as each one arrives.':'No quotes.'}</p>`;
+ const mat=l.load_type==='material';
+ return `<div class="scroll"><table><thead><tr><th>Quote</th><th class="r">Price${mat?' (delivered)':''}</th>${mat?'<th class="r">Per unit</th><th>Dispatch from</th>':''}<th class="r">${mat?'Delivery':'Transit'} days</th><th class="r">On time</th><th>Notes</th><th></th></tr></thead><tbody>${qs.map(x=>`<tr><td><b>${x.vendor_name?esc(x.vendor_name):'Quote '+x.quote_no}</b>${x.quote_no===1?' '+pill(['Lowest','p-ok']):''}</td><td class="r num">${inr(x.client_price)}</td>${mat?`<td class="r num">₹${x.client_unit_price}</td><td>${esc(x.dispatch_name||'')}</td>`:''}<td class="r num">${x.days??'—'}</td><td class="r num">${x.on_time_pct??'—'}${x.on_time_pct!=null?'%':''}</td><td class="sm">${esc(x.notes||'')}${x.valid_until?`<br>Valid till ${fmtT(x.valid_until)}`:''}</td><td class="r">${x.accepted?pill(['Accepted','p-ok']):canAccept&&l.status==='bidding'?`<button class="btn" data-act="acceptq" data-id="${x.id}" data-price="${x.client_price}">Accept</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="sm" style="margin:8px 0 0">Prices include the ChaseHorse service fee. Vendor names are shown once you accept.</p>`}
+V['c-reqs']=()=>{const R=D.requests;return head('My requirements','Track each requirement from submission to shipment. Download the documents at any stage.',`<button class="btn" data-go="c-new">New requirement</button>`)+(R.length?R.map(r=>{const l=loadOf(r.id),t=l&&tripOfLoad(l.id);
+ return `<div class="card"><div class="ch"><div><h2>${r.ref} · ${TYPE_NAME[r.req_type]}</h2><span>${reqTitle(r)}, ${r.req_type==='material'?'required by':'pickup'} ${fmtT(r.pickup_at)}</span></div><div class="row"><button class="btn s" data-act="doc-req" data-id="${r.id}">${r.status==='confirmed'?'Download order confirmation':'Download requirement'}</button>${t?`<button class="btn s" data-go="trip-${t.id}">Track shipment</button>`:''}</div></div>${stepper(r)}${l?`<div style="margin-top:14px">${quoteTable(r,l,true)}</div>`:''}</div>`}).join(''):empty('No requirements yet. Raise your first one.'))};
+
+/* ---------- staff: requests and procurement by type ---------- */
+V.requests=()=>{const all=D.requests,cnt={freight:all.filter(r=>r.req_type==='freight'&&r.status==='pending').length,material:all.filter(r=>r.req_type==='material'&&r.status==='pending').length};
+ const L=all.filter(r=>r.req_type===typeF),p=L.filter(r=>r.status==='pending'),o=L.filter(r=>r.status!=='pending'),mat=typeF==='material';
+ const rows=(l,act)=>l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>${mat?'Material':'Lane'}</th><th>${mat?'Quantity':'Load'}</th><th>${mat?'Required by':'Pickup'}</th><th>Terms</th><th>CH Deploy</th><th>Status</th><th class="r">${act?'Action':''}</th></tr></thead><tbody>${l.map(r=>`<tr><td><b>${r.ref}</b><div class="sm">${esc(oname(r.client_id))}</div></td><td>${mat?esc(r.material)+`<div class="sm">${esc((r.details||{}).grade||'')}</div>`:`${city(r.from_city)} → ${city(r.to_city)}<div class="sm">${Math.round(km(r.from_city,r.to_city))} km</div>`}</td><td>${mat?`${r.quantity} ${esc(r.unit||'')}<div class="sm">to ${city(r.to_city)}</div>`:`${esc(r.material)}, ${r.weight_t} t<div class="sm">${esc(r.vehicle_type||'')}</div>`}</td><td class="num">${fmtT(r.pickup_at)}</td><td>${r.terms_accepted_at?pill(['Accepted '+esc(r.terms_version),'p-ok']):'—'}</td><td>${r.deploy_needed?'Yes':'No'}</td><td>${reqPill(r.status)}</td><td class="r"><div class="row" style="justify-content:flex-end"><button class="btn s" data-act="doc-req" data-id="${r.id}">Download</button>${act?`<select class="sm" id="hrs-${r.id}" aria-label="Quote window">${[2,4,8,24,48].map(h=>`<option value="${h}" ${h===(mat?24:4)?'selected':''}>${h} h</option>`).join('')}</select><button class="btn s" data-act="reject" data-id="${r.id}">Reject</button><button class="btn" data-act="approve2" data-id="${r.id}">Accept and share</button>`:''}</div></td></tr>`).join('')}</tbody></table></div>`:empty('Nothing here.');
+ return head('Requests','Client requirements. Accepting shares them with matching vendors and tells the client.')+typeChips(cnt)+`<div class="card"><div class="ch"><h2>Waiting for acceptance</h2><span>${p.length}</span></div>${rows(p,true)}</div><div class="card"><div class="ch"><h2>Earlier</h2></div>${rows(o.slice(0,30))}</div>`};
+V.procure=()=>{const all=D.loads,cnt={freight:all.filter(l=>l.load_type==='freight'&&l.status==='bidding').length,material:all.filter(l=>l.load_type==='material'&&l.status==='bidding').length};
+ const L=all.filter(l=>(l.load_type||'freight')===typeF),mat=typeF==='material';
+ return head(mat?'Raw material procurement':'Freight procurement','Every quote with the vendor price and the client price. The client can accept in the portal, or you can award on their behalf.')+typeChips(cnt)+(L.length?L.map(l=>{const qs=quotesFor(l.id),open=l.status==='bidding';
+ return `<div class="card"><div class="ch"><div><h2>${l.ref}: ${mat?`${esc(l.material)}, ${l.quantity} ${esc(l.unit||'')} to ${city(l.to_city)}`:`${city(l.from_city)} → ${city(l.to_city)}`}</h2><span>${esc(oname(l.client_id))}${mat?'':`, ${esc(l.material)}, ${l.weight_t} t, ${esc(l.vehicle_type||'')}`}, ${mat?'required by':'pickup'} ${fmtT(l.pickup_at)}</span></div>${open?pill([new Date(l.closes_at)>new Date()?'Quotes until '+fmtT(l.closes_at):'Quote window closed; client can still accept','p-ac']):pill(['Confirmed: '+oname(l.awarded_vendor_id),'p-ok'])}</div>
+ ${qs.length?`<div class="scroll"><table><thead><tr><th>Vendor</th><th class="r">Vendor price</th><th class="r">Client price</th>${mat?'<th class="r">Vendor / unit</th><th>Dispatch</th>':'<th class="r">₹ per km</th>'}<th class="r">Days</th><th class="r">On time</th><th>Notes</th>${open?'<th></th>':''}</tr></thead><tbody>${qs.map(x=>`<tr><td><b>${esc(x.vendor_name)}</b>${x.quote_no===1?' '+pill(['Lowest','p-ok']):''}${x.accepted?' '+pill(['Accepted','p-ok']):''}</td><td class="r num">${inr(x.vendor_amount)}</td><td class="r num">${inr(x.client_price)}</td>${mat?`<td class="r num">₹${x.vendor_unit_price??'—'}</td><td>${esc(x.dispatch_name||'')}</td>`:`<td class="r num">₹${Math.round(x.vendor_amount/Math.max(1,km(l.from_city,l.to_city)))}</td>`}<td class="r num">${x.days??'—'}</td><td class="r num">${x.on_time_pct??'—'}%</td><td class="sm">${esc(x.notes||'')}</td>${open?`<td class="r"><button class="btn s" data-act="award" data-load="${l.id}" data-vendor="${x.vendor_id}">Award for client</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:empty('No quotes yet. Invited vendors were alerted.')}</div>`}).join(''):empty('Nothing here yet. Accept a request to start collecting quotes.'))};
+
+/* ---------- vendor: enquiries by type ---------- */
+V['v-loads']=()=>{const sv=myServices();if(!sv.includes(typeF))typeF=sv[0];const all=openLoadsForMe(),cnt={freight:all.filter(l=>l.load_type==='freight').length,material:all.filter(l=>l.load_type==='material').length};
+ const L=all.filter(l=>(l.load_type||'freight')===typeF),mat=typeF==='material',vt=termsDoc('vendor')||{title:'Vendor terms',body:''};
+ return head('Open enquiries','Requirements matching your lanes and services. Send your best all-inclusive quote.')+(sv.length>1?typeChips(cnt):'')+(L.length?L.map(l=>{const b=myBid(l.id),open=new Date(l.closes_at)>new Date();
+ return `<div class="card"><div class="ch"><div><h2>${l.ref}: ${mat?`${esc(l.material)}, ${l.quantity} ${esc(l.unit||'')}`:`${city(l.from_city)} → ${city(l.to_city)}`}</h2><span>${mat?`Deliver to ${city(l.to_city)} by ${fmtT(l.pickup_at)}`:`${esc(l.material)}, ${l.weight_t} t, ${esc(l.vehicle_type||'')}, about ${Math.round(km(l.from_city,l.to_city))} km, pickup ${fmtT(l.pickup_at)}`}</span></div>${pill(open?['Closes '+fmtT(l.closes_at),'p-ac']:['Closed',''])}</div>
+ ${detailRows(l.details)?`<dl style="margin-bottom:14px">${detailRows(l.details)}</dl>`:''}
+ ${open?`<form data-form="quote" data-id="${l.id}" data-type="${l.load_type}" class="form">
+ ${mat?`<div><label>Price per ${esc(l.unit||'unit')} (₹, delivered)</label><input name="up" type="number" min="0.01" step="0.01" required value="${b&&b.unit_price?b.unit_price:''}"></div><div><label>Dispatch city</label><select name="dc" required>${cityOpts(b&&b.dispatch_city||(org(D.me.org_id)||{}).city||'chn')}</select></div>`:`<div><label>Total price (₹, all-inclusive)</label><input name="amt" type="number" min="1000" step="100" required value="${b?Math.round(b.amount):''}"></div>`}
+ <div><label>${mat?'Delivery':'Transit'} days</label><input name="days" type="number" min="0" max="90" value="${b&&b.days!=null?b.days:(mat?4:2)}"></div><div><label>Quote valid until</label><input name="vu" type="datetime-local" value="${localInput(new Date(Date.now()+3*86400000))}"></div>
+ <div style="grid-column:1/-1"><label>Notes (optional)</label><input name="notes" maxlength="200" value="${esc(b&&b.notes||'')}" placeholder="${mat?'Ex-stock, test certificate included':'Covered body, GPS on driver phone'}"></div>
+ <div style="grid-column:1/-1"><details><summary style="cursor:pointer;font-weight:600">${esc(vt.title)} — read</summary><div style="white-space:pre-wrap;font-size:13px;margin-top:8px">${esc(vt.body)}</div></details><label style="display:flex;gap:10px;align-items:center;margin-top:8px;color:var(--ink)"><input type="checkbox" name="terms" required ${b&&b.terms_accepted_at?'checked':''} style="width:20px;height:20px;min-height:20px">I accept the vendor terms</label></div>
+ <div class="row"><button class="btn">${b?'Update quote':'Send quote'}</button>${b?`<span class="sm">Your quote: ${inr(b.amount)}${mat&&b.unit_price?` (₹${b.unit_price} per ${esc(l.unit||'unit')})`:''}</span>`:''}</div></form>`:b?`<p class="sm" style="margin:0">Your quote: ${inr(b.amount)}. Waiting for the client.</p>`:''}</div>`}).join(''):empty('No open enquiries right now. You get an alert when one matches your lanes.'))};
+
+/* ---------- companies ---------- */
+V.partners=()=>{const adm=ROLE()==='admin',o=editOrg?org(editOrg)||{}:{kind:'vendor',services:['freight'],lanes:[],vehicle_types:[],materials:[]};
+ const chk=(name,val,on,label)=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 6px 0;color:var(--ink);font-size:14px"><input type="checkbox" name="${name}" value="${val}" ${on?'checked':''} style="width:18px;height:18px;min-height:18px">${label}</label>`;
+ const form=adm?`<div class="card"><div class="ch"><h2>${editOrg?'Edit '+esc(o.name):'Add a company'}</h2>${editOrg?'<button class="btn s" data-act="neworg">Add new instead</button>':''}</div><form data-form="org" class="form">
+ <div><label>Type</label><select name="kind"><option value="vendor" ${o.kind==='vendor'?'selected':''}>Vendor / supplier</option><option value="client" ${o.kind==='client'?'selected':''}>Client</option></select></div><div><label>Company name</label><input name="name" required value="${esc(o.name||'')}"></div>
+ <div><label>GSTIN</label><input name="gstin" value="${esc(o.gstin||'')}"></div><div><label>Base city</label><select name="city">${cityOpts(o.city||'', '—')}</select></div>
+ <div><label>Contact person</label><input name="contact" value="${esc(o.contact_name||'')}"></div><div><label>Phone</label><input name="phone" value="${esc(o.phone||'')}"></div>
+ <div><label>Email</label><input name="email" type="email" value="${esc(o.email||'')}"></div><div><label>Address</label><input name="address" value="${esc(o.address||'')}"></div>
+ <div style="grid-column:1/-1"><label>Services (vendors)</label>${chk('svc','freight',(o.services||[]).includes('freight'),'Freight / transport')}${chk('svc','material',(o.services||[]).includes('material'),'Raw material supply')}</div>
+ <div style="grid-column:1/-1"><label>Cities served (vendors)</label>${CITIES.map(c=>chk('lane',c,(o.lanes||[]).includes(c),city(c))).join('')}</div>
+ <div style="grid-column:1/-1"><label>Truck types (transporters; none ticked = any)</label>${VEHICLES.map(v=>chk('veh',v,(o.vehicle_types||[]).includes(v),v)).join('')}</div>
+ <div style="grid-column:1/-1"><label>Materials supplied (suppliers; comma separated, empty = any)</label><input name="materials" value="${esc((o.materials||[]).join(', '))}" placeholder="titanium, resin, pigment"></div>
+ <div><button class="btn lg">${editOrg?'Save changes':'Add company'}</button></div></form></div>`:`<div class="card"><p class="sm" style="margin:0">Only an admin can add or change companies. Sign in as admin to do this.</p></div>`;
+ const row=x=>`<tr ${adm?`class="click" data-editorg="${x.id}"`:''}><td><b>${esc(x.name)}</b><div class="sm">${esc(x.contact_name||'')}${x.phone?', '+esc(x.phone):''}</div></td><td>${(x.services||[]).map(s=>s==='freight'?'Freight':'Raw material').join(', ')||'—'}</td><td>${(x.lanes||[]).map(city).join(', ')||'—'}</td><td>${(x.materials||[]).join(', ')||(x.services||[]).includes('material')?'Any':'—'}</td><td class="r num">${x.on_time_pct??'—'}${x.on_time_pct!=null?'%':''}</td></tr>`;
+ return head('Vendors & clients',adm?'Click a company to edit it.':'')+form+`<div class="card"><div class="ch"><h2>Vendors and suppliers</h2><span>Invited by service, city and truck type or material</span></div><div class="scroll"><table class="stack"><thead><tr><th>Company</th><th>Services</th><th>Cities</th><th>Materials</th><th class="r">On time</th></tr></thead><tbody>${D.orgs.filter(x=>x.kind==='vendor').map(row).join('')}</tbody></table></div></div>
+ <div class="card"><div class="ch"><h2>Clients</h2></div><div class="list">${D.orgs.filter(x=>x.kind==='client').map(x=>`<div class="item ${adm?'click':''}" ${adm?`data-editorg="${x.id}" style="cursor:pointer"`:''}><div><b>${esc(x.name)}</b><div class="sm">${esc(x.contact_name||'')}${x.city?', '+city(x.city):''}</div></div></div>`).join('')}</div></div>`};
+
+/* ---------- users ---------- */
+const _usersList=V.users;
+V.users=()=>{const adm=ROLE()==='admin';
+ const add=adm?`<div class="card"><div class="ch"><h2>Add a user</h2><span>They can sign in straight away with this email and password</span></div><form data-form="adduser" class="form" autocomplete="off">
+ <div><label>Full name</label><input name="name" required></div><div><label>Email</label><input name="email" type="email" required autocomplete="off"></div>
+ <div><label>Temporary password (8+ characters)</label><input name="pw" type="password" minlength="8" required autocomplete="new-password"></div><div><label>Phone</label><input name="phone" inputmode="numeric"></div>
+ <div><label>Role</label><select name="role">${[['ops','ChaseHorse Ops'],['admin','ChaseHorse Admin'],['client','Client'],['vendor','Vendor / supplier'],['field','CH Deploy']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
+ <div><label>Company (clients and vendors)</label><select name="org"><option value="">ChaseHorse</option>${D.orgs.map(o=>`<option value="${o.id}">${esc(o.name)} (${o.kind})</option>`).join('')}</select></div>
+ <div><label>Base city (CH Deploy)</label><select name="city">${cityOpts('','—')}</select></div>
+ <div style="align-self:end"><button class="btn lg">Add user</button></div></form><p class="sm" style="margin:10px 0 0">Share the password with the person privately. They should change it after first sign-in.</p></div>`:`<div class="card"><p class="sm" style="margin:0">Only an admin can add users or change roles. Sign in as <b>admin@</b> to do this.</p></div>`;
+ return _usersList().replace('<div class="card">',add+'<div class="card">').replace(/<button class="btn s" data-act="saveuser" data-id="([^"]+)">Save<\/button>/g,'<div class="row" style="justify-content:flex-end"><button class="btn s" data-act="saveuser" data-id="$1">Save</button><button class="btn s" data-act="resetpw" data-id="$1">Reset password</button></div>')};
+
+/* ---------- reports ---------- */
+let REP={sust:null,market:null,err:null};
+async function loadReports(){try{REP.sust=await q('v_sustainability?select=*&order=trip_date.desc');if(staff())REP.market=await q('v_market?select=*&order=load_type,quotes.desc');REP.err=null}catch(e){REP.err=e.message}render()}
+const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+function groupBy(a,f){const m={};a.forEach(x=>{const k=f(x);(m[k]=m[k]||[]).push(x)});return m}
+function sustHTML(S,forDoc){const tkm=sum(S,'tonne_km'),co2=sum(S,'co2_kg'),km_=sum(S,'distance_km'),fuel=sum(S,'fuel_litres'),closed=S.filter(x=>x.status==='delivered'),ot=closed.filter(x=>x.on_time).length;
+ const k=(l,v,s)=>forDoc?`<tr><th style="width:45%">${l}</th><td><b>${v}</b> ${s||''}</td></tr>`:kpi(l,v,s);
+ const kp=k('Shipments',S.length,'in transit, reached or delivered')+k('Distance',Math.round(km_).toLocaleString('en-IN')+' km')+k('Tonne-km',Math.round(tkm).toLocaleString('en-IN'))+k('Fuel (est.)',Math.round(fuel).toLocaleString('en-IN')+' L')+k('CO₂ (est.)',(co2/1000).toFixed(2)+' t',tkm?Math.round(co2*1000/tkm)+' g per tonne-km':'')+k('On-time delivery',closed.length?Math.round(ot*100/closed.length)+'%':'—',closed.length+' closed');
+ const byM=groupBy(S,x=>x.month),byL=groupBy(S,x=>x.from_name+' → '+x.to_name),byC=groupBy(S,x=>x.client_name);
+ const tbl=(title,g)=>`<h2 ${forDoc?'':'style="font-size:18px;margin:18px 0 8px"'}>${title}</h2><table><thead><tr><th>${title.split(' ').pop()}</th><th class="r">Shipments</th><th class="r">Km</th><th class="r">Tonne-km</th><th class="r">CO₂ kg</th></tr></thead><tbody>${Object.entries(g).map(([n,a])=>`<tr><td>${esc(n)}</td><td class="r num">${a.length}</td><td class="r num">${Math.round(sum(a,'distance_km'))}</td><td class="r num">${Math.round(sum(a,'tonne_km'))}</td><td class="r num">${Math.round(sum(a,'co2_kg'))}</td></tr>`).join('')}</tbody></table>`;
+ return (forDoc?`<h2>Summary</h2><table>${kp}</table>`:`<div class="kpis">${kp}</div>`)+tbl('By month',byM)+tbl('By lane',byL)+(staff()?tbl('By client',byC):'')+`<p class="sm" style="margin-top:14px">Method: fuel = distance ÷ assumed mileage for the truck type (default 4.5 km per litre); CO₂ = fuel × 2.68 kg per litre of diesel. Loaded leg only. Replace with actual fuel data when vendors share it.</p>`}
+function marketHTML(M,forDoc){const F=M.filter(x=>x.load_type==='freight'),Mt=M.filter(x=>x.load_type==='material');
+ return `<h2 ${forDoc?'':'style="font-size:18px;margin:4px 0 8px"'}>Freight lanes</h2>${F.length?`<table><thead><tr><th>Lane</th><th>Truck</th><th class="r">Loads</th><th class="r">Quotes</th><th class="r">Avg quote</th><th class="r">Range</th><th class="r">Avg ₹/km</th></tr></thead><tbody>${F.map(x=>`<tr><td>${esc(x.from_name)} → ${esc(x.to_name)}</td><td>${esc(x.item||'')}</td><td class="r num">${x.loads}</td><td class="r num">${x.quotes}</td><td class="r num">${inr(x.avg_quote)}</td><td class="r num">${inr(x.min_quote)} – ${inr(x.max_quote)}</td><td class="r num">₹${x.avg_rate_per_km??'—'}</td></tr>`).join('')}</tbody></table>`:'<p class="sm">No freight quotes yet.</p>'}
+ <h2 ${forDoc?'':'style="font-size:18px;margin:18px 0 8px"'}>Raw material prices</h2>${Mt.length?`<table><thead><tr><th>Material</th><th>Delivered to</th><th class="r">Enquiries</th><th class="r">Quotes</th><th class="r">Avg per unit</th><th class="r">Range per unit</th><th>Unit</th></tr></thead><tbody>${Mt.map(x=>`<tr><td>${esc(x.item)}</td><td>${esc(x.to_name)}</td><td class="r num">${x.loads}</td><td class="r num">${x.quotes}</td><td class="r num">₹${x.avg_unit_price}</td><td class="r num">₹${x.min_unit_price} – ₹${x.max_unit_price}</td><td>${esc(x.unit||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="sm">No material quotes yet.</p>'}
+ <p class="sm" style="margin-top:14px">Vendor prices before the ChaseHorse fee, from quotes received in the portal. Use them to benchmark lanes and materials and spot outliers.</p>`}
+function reportsView(){if(REP.sust===null&&!REP.err){loadReports();return head('Reports')+empty('Loading reports…')}
+ if(REP.err)return head('Reports')+empty('Could not load reports: '+esc(REP.err));
+ const S=REP.sust||[],tabs=staff()?[['sust','Sustainability'],['market','Market']]:[['sust','Sustainability']];if(!staff())repTab='sust';
+ return head('Reports',repTab==='sust'?'Shipments, distance and estimated CO₂ (GELP Sustainability).':'Quote benchmarks by lane and material (GELP Market).',`<button class="btn s" data-act="rep-csv">Download CSV</button><button class="btn" data-act="rep-doc">Download report (PDF)</button>`)+
+ `<div class="chips" style="margin-bottom:16px">${tabs.map(([k,l])=>`<button class="chip ${repTab===k?'on':''}" data-reptab="${k}">${l}</button>`).join('')}</div><div class="card">${repTab==='sust'?(S.length?sustHTML(S):empty('No shipments on the road or delivered yet.')):marketHTML(REP.market||[])}</div>`}
+V.reports=reportsView;V['c-reports']=reportsView;
+function csv(rows,cols){return cols.join(',')+'\n'+rows.map(r=>cols.map(c=>{const v=r[c]??'';return /[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v}).join(',')).join('\n')}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),100)}
+
+/* ---------- client dashboard: requirements block ---------- */
+const _cHome=V['c-home'];
+V['c-home']=()=>_cHome().replace('<div class="card"><div class="ch"><h2>Your requests</h2></div>','<div class="card"><div class="ch"><h2>Your requirements</h2><a href="#c-reqs" class="sm">All requirements</a></div>');
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+ const tf=e.target.closest('[data-typef]');if(tf){typeF=tf.dataset.typef;render();return}
+ const rt=e.target.closest('[data-reptab]');if(rt){repTab=rt.dataset.reptab;render();return}
+ const nt=e.target.closest('[data-newtype]');if(nt){newType=nt.dataset.newtype;lastReq=null;render();return}
+ const eo=e.target.closest('[data-editorg]');if(eo){editOrg=eo.dataset.editorg;render();window.scrollTo(0,0);return}
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=+b.dataset.id;
+ if(a==='newreq'){newType=null;lastReq=null;render()}
+ if(a==='neworg'){editOrg=null;render()}
+ if(a==='doc-req'){const r=D.requests.find(x=>x.id===id);if(r)openDoc(r.status==='confirmed'?'Order confirmation':'Requirement',r.ref,reqDocBody(r))}
+ if(a==='doc-trip'){const t=trip(id);if(t)openDoc('Shipment report',t.ref,tripDocBody(t))}
+ if(a==='rep-doc'){if(repTab==='sust')openDoc('Sustainability report',staff()?'All clients':oname(D.me.org_id),sustHTML(REP.sust||[],true));else openDoc('Market report','Quotes received',marketHTML(REP.market||[],true))}
+ if(a==='rep-csv'){if(repTab==='sust')download('sustainability.csv',csv(REP.sust||[],['ref','trip_type','client_name','vendor_name','from_name','to_name','status','month','distance_km','weight_t','vehicle_type','km_per_litre','fuel_litres','co2_kg','tonne_km','on_time']));else download('market.csv',csv(REP.market||[],['load_type','from_name','to_name','item','unit','loads','quotes','avg_quote','min_quote','max_quote','avg_rate_per_km','avg_unit_price','min_unit_price','max_unit_price']))}
+ if(a==='approve2'){const h=+(document.getElementById('hrs-'+id)||{}).value||4;b.disabled=true;await act(()=>rpc('approve_request',{p_request:id,p_bid_hours:h}),l=>`Accepted. LD-${l} shared with matching vendors; the client has been told.`)}
+ if(a==='acceptq'){if(!confirm(`Accept this quote at ${inr(+b.dataset.price)}? The vendor and ChaseHorse are told straight away and the order is confirmed.`))return;b.disabled=true;await act(()=>rpc('accept_quote',{p_bid:id}),t=>`Order confirmed. Shipment TRP-${t} created. Download the order confirmation any time.`)}
+ if(a==='markarrived'){const why=prompt('Reason for marking this shipment as reached');if(!why)return;await act(()=>rpc('mark_arrived',{p_trip:id,p_reason:why}),'Marked as reached. Upload and verify the POD to close it.')}
+ if(a==='resetpw'){const pw=prompt('New password for this user (8+ characters). Share it with them privately.');if(!pw)return;try{await adminCall({action:'set_password',user_id:b.dataset.id,password:pw});toast('Password changed')}catch(x){toast(x.message,'Nothing was changed',true)}}
+});
+async function adminCall(body){await fresh();const r=await fetch(CFG.url+'/functions/v1/ch-admin',{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+SES.access_token,'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not reach the user service');return j}
+const det=(f,keys)=>{const o={};keys.forEach(k=>{const el=f.elements[k];if(!el)return;const v=el.type==='checkbox'?el.checked:String(el.value||'').trim();if(v!==''&&v!==false)o[k]=v});return o};
+document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f)return;const k=f.dataset.form;if(!['req-freight','req-material','quote','update','org','adduser'].includes(k))return;e.preventDefault();
+ const v=n=>f.elements[n]&&f.elements[n].value,btn=f.querySelector('button.btn:not([type=button])');if(btn)btn.disabled=true;
+ try{
+ if(k==='req-freight'||k==='req-material'){const mat=k==='req-material';if(!f.elements.terms.checked)throw new Error('Please accept the terms');
+  const d=det(f,mat?['grade','brand','packing','payment_terms','target_price','delivery_address','contact_person','test_certificate']:['pickup_address','delivery_address','packing','trucks','material_value','loading_contact','unloading_contact','contact_person']);
+  const r=await act(()=>rpc('create_requirement',{p_type:mat?'material':'freight',p_from:v('from')||null,p_to:v('to'),p_material:v('mat'),p_quantity:mat?+v('qty'):null,p_unit:mat?v('unit'):null,p_weight:v('wt')?+v('wt'):null,p_vehicle:mat?null:v('veh'),p_when:new Date(v('when')).toISOString(),p_details:d,p_deploy:f.elements.deploy.checked,p_notes:v('notes')||null,p_terms_version:termsVer()}),r=>`REQ-${r} submitted. Download your copy now.`);
+  if(r){lastReq=r;render()}}
+ if(k==='quote'){if(!f.elements.terms.checked)throw new Error('Please accept the vendor terms');const mat=f.dataset.type==='material';
+  await act(()=>rpc('place_quote',{p_load:+f.dataset.id,p_amount:mat?null:+v('amt'),p_unit_price:mat?+v('up'):null,p_days:v('days')===''?null:+v('days'),p_dispatch_city:mat?v('dc'):null,p_notes:v('notes')||null,p_valid_until:v('vu')?new Date(v('vu')).toISOString():null,p_terms:true}),'Quote sent. You can update it until the client decides.')}
+ if(k==='update'){const ok=await act(()=>rpc('post_update',{p_trip:+f.dataset.id,p_text:v('u')}),'Update posted. The client has been told.');if(ok!==undefined)f.reset()}
+ if(k==='org'){const all=n=>[...f.querySelectorAll(`input[name=${n}]:checked`)].map(x=>x.value);
+  const id_=await act(()=>rpc('admin_save_company',{p_id:editOrg||null,p_kind:v('kind'),p_name:v('name'),p_services:v('kind')==='vendor'?all('svc'):[],p_lanes:all('lane'),p_vehicle_types:all('veh'),p_materials:(v('materials')||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean),p_city:v('city')||null,p_gstin:v('gstin'),p_contact:v('contact'),p_email:v('email'),p_phone:v('phone'),p_address:v('address')}),editOrg?'Company saved.':'Company added.');if(id_){editOrg=null;render()}}
+ if(k==='adduser'){if((v('role')==='client'||v('role')==='vendor')&&!v('org'))throw new Error('Choose the company for a client or vendor user');
+  const j=await adminCall({action:'create_user',email:v('email'),password:v('pw'),full_name:v('name'),role:v('role'),org_id:v('org')||null,phone:v('phone'),base_city:v('city')||null});toast('User added: '+j.email,'They can sign in now with the password you set');f.reset();await refresh()}
+ }catch(x){toast(x.message,'Nothing was changed',true)}
+ if(btn)btn.disabled=false});
+addEventListener('hashchange',()=>{let re=false;if(location.hash==='#c-new'){newType=null;lastReq=null;re=true}if(location.hash==='#reports'||location.hash==='#c-reports'){REP={sust:null,market:null,err:null};re=true}if(['#requests','#procure','#v-loads'].includes(location.hash)){}if(re)render()});
+
 /* ---------------- render ---------------- */
 function defaultView(){return{staff:'overview',client:'c-home',vendor:'v-loads',field:'f-tasks',pending:'wait'}[navKey()]}
 function render(){if(!D.me)return;
@@ -491,7 +718,7 @@ function render(){if(!D.me)return;
 function drawDrawer(){$('#drawer').innerHTML=`<div class="drawer" role="dialog" aria-label="Notifications"><div class="row sp"><h2>Notifications</h2><button class="btn s" data-act="closedrawer">Close</button></div><p class="sm">Portal alerts. WhatsApp and email copies go to the same people.</p><div class="list">${D.notes.length?D.notes.map(n=>`<div class="item" ${n.link?`data-note="${esc(n.link)}" style="cursor:pointer"`:''}><span class="t">${tcell(n.created_at)}</span><div><div style="font-weight:${n.read_at?400:600}">${esc(n.title)}</div><div class="sm">${esc((n.channels||'portal').split(',').join(', '))}</div></div></div>`).join(''):empty('Nothing yet.')}</div></div>`}
 function toast(text,sub,bad){const el=document.createElement('div');el.className='toast';if(bad)el.style.borderColor='var(--warn)';el.innerHTML=esc(text)+(sub?`<small>${esc(sub)}</small>`:'');$('#toasts').prepend(el);setTimeout(()=>el.remove(),bad?7000:4200);while($('#toasts').children.length>3)$('#toasts').lastChild.remove()}
 function go(v){if(location.hash!=='#'+v)location.hash=v;else{view=v;render()}window.scrollTo(0,0)}
-function noteLink(l){const[a,b]=l.split('/');return a==='trips'?'trip-'+b:a==='tasks'?'f-tasks':a==='loads'?(staff()?'procure':'v-loads'):a==='requests'?(staff()?'requests':'c-ship'):a==='payments'?'v-pay':defaultView()}
+function noteLink(l){const[a,b]=l.split('/');return a==='trips'?'trip-'+b:a==='tasks'?'f-tasks':a==='loads'?(staff()?'procure':'v-loads'):a==='requests'?(staff()?'requests':'c-reqs'):a==='payments'?'v-pay':defaultView()}
 
 /* ---------------- refresh: realtime signal + polling ---------------- */
 let busy=false,again=false;
