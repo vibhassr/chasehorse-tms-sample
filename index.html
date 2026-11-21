@@ -893,6 +893,26 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('form[data
  if(btn)btn.disabled=false});
 addEventListener('hashchange',()=>{if(location.hash==='#sust'){SUST=null;SUSTERR=null}if(location.hash==='#contracts')editCon=null});
 
+/* ---------- users: hold, reactivate, delete ---------- */
+const _usersV2=V.users;
+V.users=()=>{const adm=ROLE()==='admin',h=_usersV2(),cut=h.indexOf('<div class="card"><div class="scroll"><table class="stack"><thead><tr><th>User</th>');
+ const top=cut>0?h.slice(0,cut):h,P=D.profiles,act_=P.filter(p=>(p.status||'active')==='active').length,hold=P.filter(p=>p.status==='hold').length;
+ const row=p=>{const st=p.status||'active',me=p.id===D.me.id;
+  if(!adm)return `<tr><td><b>${esc(p.full_name||'—')}</b><div class="sm">${esc(p.email)}</div></td><td>${p.role}</td><td>${p.org_id?esc(oname(p.org_id)):'ChaseHorse'}</td><td>${pill(st==='hold'?['On hold','p-warn']:['Active','p-ok'])}</td></tr>`;
+  return `<tr data-user="${p.id}"><td><b>${esc(p.full_name||'—')}</b>${me?' <span class="sm">(you)</span>':''}<div class="sm">${esc(p.email)}</div></td>
+  <td><select class="sm" name="role" aria-label="Role" style="width:110px">${['pending','admin','ops','client','vendor','field'].map(r=>`<option ${r===p.role?'selected':''}>${r}</option>`).join('')}</select></td>
+  <td><select class="sm" name="org" aria-label="Company" style="width:190px"><option value="">ChaseHorse</option>${D.orgs.map(o=>`<option value="${o.id}" ${o.id===p.org_id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></td>
+  <td><select class="sm" name="city" aria-label="Base city" style="width:150px">${cityOpts(p.base_city||'','—')}</select></td>
+  <td>${pill(st==='hold'?['On hold','p-warn']:['Active','p-ok'])}</td>
+  <td class="r" style="min-width:250px"><div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:6px"><button class="btn s" data-act="saveuser" data-id="${p.id}">Save</button><button class="btn s" data-act="resetpw" data-id="${p.id}">Password</button>${me?'':st==='hold'?`<button class="btn s" data-act="unhold" data-id="${p.id}">Reactivate</button>`:`<button class="btn s" data-act="hold" data-id="${p.id}">Hold</button>`}${me?'':`<button class="btn s" data-act="deluser" data-id="${p.id}" data-email="${esc(p.email)}" style="color:#b42318;border-color:#f3c4bf">Delete</button>`}</div></td></tr>`};
+ return top+`<div class="kpis" style="margin-top:16px">${kpi('Users',P.length)}${kpi('Active',act_)}${kpi('On hold',hold,'cannot sign in')}</div><div class="card"><div class="ch"><h2>All users</h2><span>Hold blocks sign-in at once; Reactivate restores it. Delete removes the login for good.</span></div><div class="scroll"><table class="stack"><thead><tr><th>User</th><th>Role</th><th>Company</th><th>Base city</th><th>Status</th><th></th></tr></thead><tbody>${P.map(row).join('')}</tbody></table></div></div>`};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!['hold','unhold','deluser'].includes(a))return;const id=b.dataset.id,p=D.profiles.find(x=>x.id===id)||{};
+ try{
+  if(a==='hold'){if(!confirm(`Put ${p.full_name||p.email} on hold? They are signed out and cannot sign in until you reactivate them.`))return;b.disabled=true;await adminCall({action:'set_hold',user_id:id,hold:true});toast('On hold: '+(p.email||''),'They can no longer sign in')}
+  if(a==='unhold'){b.disabled=true;await adminCall({action:'set_hold',user_id:id,hold:false});toast('Reactivated: '+(p.email||''),'They can sign in again')}
+  if(a==='deluser'){const typed=prompt(`Delete ${p.email} for good? This cannot be undone.\nTheir company's shipments and documents stay.\n\nType the email address to confirm:`);if(typed===null)return;if(typed.trim().toLowerCase()!==String(p.email).toLowerCase()){toast('Email did not match','Nothing was deleted',true);return}b.disabled=true;await adminCall({action:'delete_user',user_id:id});toast('Deleted: '+p.email)}
+  await refresh()}catch(x){toast(x.message,'Nothing was changed',true);b.disabled=false}});
+
 /* ---------------- render ---------------- */
 function defaultView(){return{staff:'overview',client:'c-home',vendor:'v-loads',field:'f-tasks',pending:'wait'}[navKey()]}
 function render(){if(!D.me)return;
@@ -925,7 +945,7 @@ function restoreForms(root,snap){root.querySelectorAll('form[data-form]').forEac
  f.querySelectorAll('details').forEach((d,i)=>{if(s.open[i])d.open=true})})}
 /* ---------------- refresh: realtime signal + polling ---------------- */
 let busy=false,again=false;
-async function refresh(){if(busy){again=true;return}busy=true;try{await loadAll();if(selTrip&&view==='tracking')await loadTrail(selTrip);if(!FORMDIRTY&&!document.querySelector('input:focus,select:focus,textarea:focus'))render();else navHTML()}catch(e){console.warn(e)}busy=false;if(again){again=false;refresh()}}
+async function refresh(){if(busy){again=true;return}busy=true;try{try{const me=await q('profiles?select=status&id=eq.'+SES.user.id);if(me[0]&&me[0].status==='hold'){saveSes(null);location.reload();return}}catch(e){}await loadAll();if(selTrip&&view==='tracking')await loadTrail(selTrip);if(!FORMDIRTY&&!document.querySelector('input:focus,select:focus,textarea:focus'))render();else navHTML()}catch(e){console.warn(e)}busy=false;if(again){again=false;refresh()}}
 let ws=null,hb=null,wsRef=1;
 function realtime(){try{if(ws)ws.close();ws=new WebSocket(CFG.url.replace('https','wss')+'/realtime/v1/websocket?apikey='+CFG.key+'&vsn=1.0.0');
  ws.onopen=()=>{ws.send(JSON.stringify({topic:'realtime:ch-tms',event:'phx_join',ref:String(wsRef++),payload:{config:{broadcast:{self:false},presence:{key:''},postgres_changes:[{event:'*',schema:'public',table:'notifications'},{event:'INSERT',schema:'public',table:'locations'}]},access_token:SES.access_token}}));clearInterval(hb);hb=setInterval(()=>{if(ws.readyState===1){ws.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(wsRef++)}));fresh().then(()=>ws.send(JSON.stringify({topic:'realtime:ch-tms',event:'access_token',payload:{access_token:SES.access_token},ref:String(wsRef++)})))}},25000)};
@@ -981,7 +1001,7 @@ addEventListener('resize',()=>{if(view==='tracking')render()});
 function loginView(msg){document.body.innerHTML=`<div class="login"><div class="lcard"><div class="brand brandlogo" style="padding:0 0 22px"><img src="${LOGO}" alt="ChaseHorse Logiworkx" style="height:40px"><small>GELP · Transport and procurement</small></div><h1>Sign in</h1><p class="sm" style="margin:4px 0 20px">Ops, clients, vendors and CH Deploy use the same sign-in. You see only your own shipments.</p>
  <form id="lf"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required><label for="pw" style="margin-top:14px">Password</label><input id="pw" type="password" autocomplete="current-password" required><button class="btn lg" style="margin-top:20px">Sign in</button><p id="lerr" class="sm" style="color:var(--warn);min-height:20px;margin:12px 0 0">${esc(msg||'')}</p></form>
  <p class="sm" style="margin:8px 0 0">Sample environment for testing. Data here is not live business data.</p></div></div>`;
- $('#lf').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('#lerr').textContent='';try{keepSes(await authCall('token?grant_type=password',{email:$('#em').value.trim(),password:$('#pw').value}));location.reload()}catch(x){$('#lerr').textContent=x.message==='Invalid login credentials'?'Email or password is wrong.':x.message;b.disabled=false}})}
+ $('#lf').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('#lerr').textContent='';try{keepSes(await authCall('token?grant_type=password',{email:$('#em').value.trim(),password:$('#pw').value}));location.reload()}catch(x){$('#lerr').textContent=x.message==='Invalid login credentials'?'Email or password is wrong.':/banned/i.test(x.message)?'Your access is on hold. Please contact ChaseHorse.':x.message;b.disabled=false}})}
 
 /* ---------------- driver web link (no login) ---------------- */
 function driverPage(token){document.body.innerHTML=`<div class="login"><div class="lcard" id="dv"><p class="sm">Loading your trip…</p></div></div>`;
@@ -1012,6 +1032,7 @@ function driverPage(token){document.body.innerHTML=`<div class="login"><div clas
  if(h.startsWith('d='))return driverPage(h.slice(2));
  if(!SES)return loginView();
  try{await fresh();if(!SES)return loginView();const me=await q('profiles?select=*&id=eq.'+SES.user.id);if(!me.length)throw new Error('Profile missing');D.me=me[0]}catch(e){saveSes(null);return loginView('Please sign in again.')}
+ if(D.me.status==='hold'){saveSes(null);return loginView('Your access is on hold. Please contact ChaseHorse.')}
  view=h;await loadAll();render();realtime();setInterval(refresh,30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();
