@@ -343,6 +343,7 @@ function mapSVG(list,opt){opt=opt||{};const sel=opt.sel;let vx,vy,vw,vh,cw=opt.c
  else if(opt.mode==='focus'){const r=route(list[0].from_city,list[0].to_city),xs=r.pts.map(p=>p[0]),ys=r.pts.map(p=>p[1]),pad=46,x0=Math.min(...xs)-pad,x1=Math.max(...xs)+pad,y0=Math.min(...ys)-pad,y1=Math.max(...ys)+pad;vw=Math.max(x1-x0,(y1-y0)*16/9);vh=vw*9/16;vx=(x0+x1)/2-vw/2;vy=(y0+y1)/2-vh/2}
  else{vx=-8;vy=-8;vw=564;vh=628}
  const u=vw/cw,zoomed=vw<330,selT=sel&&trip(sel),onRoute=new Set(selT?route(selT.from_city,selT.to_city).nodes:opt.mode==='focus'?route(list[0].from_city,list[0].to_city).nodes:[]);
+ if(opt.mode!=='focus')list.forEach(t=>{onRoute.add(t.from_city);onRoute.add(t.to_city)});
  let s=`<svg viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of India with truck positions"><path d="${IND}" fill="var(--land)" stroke="var(--coast)" stroke-width="1.1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
  list.forEach(t=>{const r=route(t.from_city,t.to_city),f=pct(t)/100,on=t.id===sel||opt.mode==='focus';
   if(on||opt.mode==='live')s+=`<polyline points="${pl(r.pts)}" fill="none" stroke="var(--brand)" stroke-opacity="${on?.45:.22}" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
