@@ -899,7 +899,7 @@ V.users=()=>{const adm=ROLE()==='admin',h=_usersV2(),cut=h.indexOf('<div class="
  const top=cut>0?h.slice(0,cut):h,P=D.profiles,act_=P.filter(p=>(p.status||'active')==='active').length,hold=P.filter(p=>p.status==='hold').length;
  const row=p=>{const st=p.status||'active',me=p.id===D.me.id;
   if(!adm)return `<tr><td><b>${esc(p.full_name||'—')}</b><div class="sm">${esc(p.email)}</div></td><td>${p.role}</td><td>${p.org_id?esc(oname(p.org_id)):'ChaseHorse'}</td><td>${pill(st==='hold'?['On hold','p-warn']:['Active','p-ok'])}</td></tr>`;
-  return `<tr data-user="${p.id}"><td><b>${esc(p.full_name||'—')}</b>${me?' <span class="sm">(you)</span>':''}<div class="sm">${esc(p.email)}</div></td>
+  return `<tr data-user="${p.id}"><td><input class="sm" name="uname" aria-label="Name" value="${esc(p.full_name||'')}" placeholder="Full name" style="width:170px;font-weight:600">${me?' <span class="sm">(you)</span>':''}<div class="sm">${esc(p.email)}</div></td>
   <td><select class="sm" name="role" aria-label="Role" style="width:110px">${['pending','admin','ops','client','vendor','field'].map(r=>`<option ${r===p.role?'selected':''}>${r}</option>`).join('')}</select></td>
   <td><select class="sm" name="org" aria-label="Company" style="width:190px"><option value="">ChaseHorse</option>${D.orgs.map(o=>`<option value="${o.id}" ${o.id===p.org_id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></td>
   <td><select class="sm" name="city" aria-label="Base city" style="width:150px">${cityOpts(p.base_city||'','—')}</select></td>
@@ -974,7 +974,7 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
  if(a==='advance')await act(()=>rpc('advance_payable',{p_payable:id}),s=>s==='paid'?'Payment marked paid. Vendor informed.':'Payment approved.');
  if(a==='checkin')await act(()=>rpc('task_checkin',{p_task:id}),'Checked in. Tick each item as you check it.');
  if(a==='complete'){b.disabled=true;await act(()=>rpc('task_complete',{p_task:id}),'Signed off. Ops and the client are informed.')}
- if(a==='saveuser'){const tr=b.closest('tr'),v=n=>tr.querySelector(`[name=${n}]`).value||null;await act(()=>rpc('admin_set_user',{p_user:b.dataset.id,p_role:v('role'),p_org:v('org'),p_name:null,p_phone:null,p_base_city:v('city')}),'User updated.')}
+ if(a==='saveuser'){const tr=b.closest('tr'),v=n=>tr.querySelector(`[name=${n}]`).value||null;await act(()=>rpc('admin_set_user',{p_user:b.dataset.id,p_role:v('role'),p_org:v('org'),p_name:(tr.querySelector('[name=uname]')?.value||'').trim()||null,p_phone:null,p_base_city:v('city')}),'User updated.')}
 });
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.dataset.tick){t.disabled=true;await act(()=>rpc('task_tick',{p_task:+t.dataset.tick,p_index:+t.dataset.i,p_done:t.checked}))}
